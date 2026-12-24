@@ -717,6 +717,7 @@ router.get("/api/miniapp/overview", async (req, res): Promise<void> => {
     vi: { key: "vi", label: "Vi / Idea", online: 0, total: 0 },
     bsnl: { key: "bsnl", label: "BSNL", online: 0, total: 0 },
     other: { key: "other", label: "Other", online: 0, total: 0 },
+    unknown: { key: "unknown", label: "Not reported", online: 0, total: 0 },
   };
 
   for (const d of inv.devices) {
@@ -736,7 +737,7 @@ router.get("/api/miniapp/overview", async (req, res): Promise<void> => {
 
     const rawOp = d.provider || (Array.isArray(d.sims) && d.sims[0]?.operator ? d.sims[0].operator : "");
     const detected = detectCarrierKey(rawOp);
-    const bucketKey = detected === "idea" ? "vi" : (carrierBuckets[detected] ? detected : "other");
+    const bucketKey = !detected ? "unknown" : detected === "idea" ? "vi" : (carrierBuckets[detected] ? detected : "other");
     carrierBuckets[bucketKey].total += 1;
     if (d.status) carrierBuckets[bucketKey].online += 1;
   }

@@ -86,12 +86,16 @@
             <span class="action-icon"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></span>
             <span class="action-label">Alert</span>
           </button>
+          <a class="head-contact" id="headContact" href="https://t.me/indiaAicoder" target="_blank" rel="noopener" title="Contact @indiaAicoder on Telegram" aria-label="Contact support on Telegram, @indiaAicoder">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+            <span>Contact</span>
+          </a>
         </div>
       </div>
     </header>
 
     <!-- PAGE 1: HOME (LIVE TELEMETRY COMMAND CENTER) -->
-    <section id="home" class="page">
+    <section id="home" class="page active">
       <div class="home-hero-card">
         <div class="mini-orbit" aria-hidden="true"><div class="ab3-stage" id="ab3-stage"><div class="ab3-core"><img src="/app-icon.svg" alt="" width="64" height="64"/></div></div></div>
         <div class="health-ring-wrap" aria-hidden="true">
@@ -214,8 +218,8 @@
     </section>
 
     <!-- PAGE 2: NUMBERS (PRO ACQUISITION & LIVE OTP ROOM) -->
-    <section id="numbers" class="page active">
-      <div id="numberStats" class="stats five"></div>
+    <section id="numbers" class="page">
+      <div id="numberStats" class="pool-hero"></div>
 
       <div class="card number-room">
         <div class="room-head-row" style="margin-bottom:10px">
@@ -420,10 +424,16 @@
     <!-- PAGE 3: HISTORY (EXACT BULK SMS PARITY + POWER TOOLS) -->
     <section id="history" class="page">
       <div id="historyStats" class="history-stats">
-        <div class="h-stat"><span>Total</span><strong id="hs-total">0</strong></div>
-        <div class="h-stat amber"><span>Saved</span><strong id="hs-saved">0</strong></div>
-        <div class="h-stat green"><span>Used</span><strong id="hs-used">0</strong></div>
-        <div class="h-stat red"><span>Not used</span><strong id="hs-unused">0</strong></div>
+        <div class="hs-ring" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><circle class="hs-track" cx="60" cy="60" r="48"/><circle id="hsSegUsed" class="hs-seg hs-used" cx="60" cy="60" r="48"/><circle id="hsSegUnused" class="hs-seg hs-unused" cx="60" cy="60" r="48"/><circle id="hsSegNew" class="hs-seg hs-new" cx="60" cy="60" r="48"/></svg>
+          <div class="hs-ring-center"><b id="hsRingPct">0%</b><span>used</span></div>
+        </div>
+        <div class="hs-grid">
+          <div class="h-stat"><span>Total</span><strong id="hs-total">0</strong></div>
+          <div class="h-stat amber"><span>Saved</span><strong id="hs-saved">0</strong></div>
+          <div class="h-stat green"><span>Used</span><strong id="hs-used">0</strong></div>
+          <div class="h-stat red"><span>Not used</span><strong id="hs-unused">0</strong></div>
+        </div>
       </div>
 
       <div class="card">
@@ -770,11 +780,11 @@
 
 <!-- FIXED BOTTOM NAVIGATION DOCK -->
 <nav class="mini-bottom-nav" aria-label="Primary navigation">
-  <button class="mini-nav-btn" data-page="home" onclick="setPage('home')">
+  <button class="mini-nav-btn active" data-page="home" aria-current="page" onclick="setPage('home')">
     <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
     <span>Home</span>
   </button>
-  <button class="mini-nav-btn active" data-page="numbers" onclick="setPage('numbers')">
+  <button class="mini-nav-btn" data-page="numbers" onclick="setPage('numbers')">
     <i id="navNumbersDot" class="nav-live-dot hidden" aria-hidden="true"></i>
     <svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01M8 6h8"/></svg>
     <span>Numbers</span>
@@ -829,7 +839,7 @@ const savedWindow = Number(localStorage.getItem('miniappOtpWindowMinutes') || 12
 const validWindow = [30, 60, 120, 360].includes(savedWindow) ? savedWindow : 120;
 
 const state = {
-  page: 'numbers',
+  page: 'home',
   current: null,
   activeNumbers: [],
   assignedNumbers: [],
@@ -1333,7 +1343,7 @@ async function loadHomeOverview(manual = false) {
 
     const headStatus = $('#head-status-label');
     const headSub = $('#head-status-sub');
-    if (headStatus) headStatus.textContent = waiting ? 'SYNC' : ('ONLINE · ' + online);
+    if (headStatus) headStatus.innerHTML = waiting ? 'SYNC' : ('ONLINE<span class="pill-count"> · ' + esc(online) + '</span>');
     if (headSub) headSub.textContent = (d.activePanels || 0) + ' active panels';
 
     const syncChip = $('#homeSyncTime');
@@ -1345,22 +1355,37 @@ async function loadHomeOverview(manual = false) {
     const qcAll = $('#qc-all');
     if (qcAll) qcAll.textContent = waiting ? '--' : String(online);
     const carriers = Array.isArray(d.carriers) ? d.carriers : [];
+    const unknownBucket = carriers.find((c) => c.key === 'unknown') || { online: 0, total: 0 };
     for (const c of carriers) {
       const el = $('#qc-' + c.key);
-      if (el) el.textContent = waiting ? '--' : String(c.online || 0);
+      if (!el) continue;
+      // "Other" also claims SIMs whose company is not reported, so count them together.
+      const on = Number(c.online || 0) + (c.key === 'other' ? Number(unknownBucket.online || 0) : 0);
+      const tot = Number(c.total || 0) + (c.key === 'other' ? Number(unknownBucket.total || 0) : 0);
+      el.textContent = waiting ? '--' : String(on);
+      el.closest('.rail-pill')?.classList.toggle('is-empty', !waiting && tot === 0);
     }
 
     // Home Carrier Bars
     const cBox = $('#homeCarrierBars');
     if (cBox) {
-      const maxC = Math.max(1, ...carriers.map((c) => Number(c.online || 0)));
-      cBox.innerHTML = carriers.length ? carriers.map((c) => {
-        const w = Math.round(((c.online || 0) / maxC) * 100);
-        return '<button type="button" class="carrier-bar-btn" data-jump-carrier="' + esc(c.key) + '">' +
-          '<div class="bar-head"><span class="bar-name">' + esc(c.label) + '</span><span class="bar-val"><b>' + c.online + '</b> / ' + c.total + ' online</span></div>' +
-          '<div class="bar-track"><i class="bar-fill-on" style="width:' + w + '%"></i></div>' +
+      // Only carriers that really have SIMs; never a row of 0 / 0.
+      const shown = carriers.filter((c) => Number(c.total || 0) > 0);
+      const known = shown.filter((c) => c.key !== 'unknown');
+      const maxC = Math.max(1, ...shown.map((c) => Number(c.total || 0)));
+      const bars = shown.map((c) => {
+        const on = Number(c.online || 0), tot = Number(c.total || 0);
+        const wOn = Math.round((on / maxC) * 100), wAll = Math.round((tot / maxC) * 100);
+        const jump = c.key === 'unknown' ? 'all' : c.key;
+        return '<button type="button" class="carrier-bar-btn carrier-' + esc(c.key) + '" data-jump-carrier="' + esc(jump) + '">' +
+          '<div class="bar-head"><span class="bar-name"><i class="carrier-dot" aria-hidden="true"></i>' + esc(c.label) + '</span><span class="bar-val"><b>' + on + '</b> / ' + tot + ' online</span></div>' +
+          '<div class="bar-track"><i class="bar-fill-all" style="width:' + wAll + '%"></i><i class="bar-fill-on" style="width:' + wOn + '%"></i></div>' +
         '</button>';
-      }).join('') : '<div class="empty-inline">Waiting for carrier scan…</div>';
+      }).join('');
+      const note = shown.length && !known.length
+        ? '<p class="carrier-note">Connected panels are not sending the SIM company yet, so every live number is listed under All.</p>'
+        : '';
+      cBox.innerHTML = shown.length ? bars + note : '<div class="empty-inline">' + (waiting ? 'Waiting for carrier scan…' : 'No SIMs are connected right now.') + '</div>';
     }
 
     // Home Panel Bars
@@ -1414,32 +1439,48 @@ async function loadHomeOverview(manual = false) {
 }
 
 // ─── Numbers Page ────────────────────────────────────────────────────────────
+function renderPoolHero(p) {
+  const box = $('#numberStats');
+  if (!box) return;
+  const sig = JSON.stringify(p);
+  if (box.__sig === sig) return;
+  box.__sig = sig;
+  box.className = 'pool-hero';
+  const CELLS = 24;
+  const ok = !p.failed && !p.waiting;
+  const lit = ok ? Math.round((p.pct / 100) * CELLS) : 0;
+  const sub = p.failed ? 'Live pool unavailable · tap Refresh in a moment'
+    : p.waiting ? 'Scanning connected panels…'
+    : p.totalN + ' SIMs connected · ' + p.pct + '% live · ' + p.offlineN + ' offline';
+  const cells = Array.from({ length: CELLS }, (_, i) => '<i' + (i < lit ? ' class="on" style="--i:' + i + '"' : '') + '></i>').join('');
+  box.innerHTML =
+    '<div class="pool-main">' +
+      '<span class="pool-eyebrow"><i class="pool-dot" aria-hidden="true"></i>Live SIM pool</span>' +
+      '<div class="pool-count"><strong' + (ok ? ' data-count="' + p.onlineN + '"' : '') + '>' + (ok ? esc(p.onlineN) : (p.failed ? '--' : '…')) + '</strong><span>online now</span></div>' +
+      '<p class="pool-sub">' + esc(sub) + '</p>' +
+      '<div class="pool-cells" aria-hidden="true">' + cells + '</div>' +
+    '</div>' +
+    '<div class="pool-side">' +
+      '<div><span>Active</span><b>' + esc(p.failed ? '--' : p.active) + '</b></div>' +
+      '<div><span>Saved</span><b>' + esc(p.failed ? '--' : p.saved) + '</b></div>' +
+    '</div>';
+}
+
 async function loadNumbers() {
   try {
     const d = await apiJson('/api/numbers/stats', { cache: 'no-store' });
     const waiting = d.ready === false && Number(d.total || 0) === 0;
     const totalN = Number(d.total || 0), onlineN = Number(d.online || 0);
     const pct = totalN > 0 ? Math.round((onlineN / totalN) * 100) : 0;
-    $('#numberStats').innerHTML = [
-      ['Total', waiting ? '…' : d.total, ''],
-      ['Online', waiting ? '…' : d.online, 'green', pct],
-      ['Offline', waiting ? '…' : d.offline, 'red'],
-      ['Active', state.activeNumbers.length || d.active || 0, 'sky'],
-      ['Saved', d.saved || 0, 'amber'],
-    ].map(([label, val, color, barPct]) => {
-      const bar = typeof barPct === 'number' && !waiting
-        ? '<div class="stat-micro-bar"><i style="width:' + barPct + '%"></i></div>'
-        : '';
-      return '<div class="stat ' + (color || '') + '"><span>' + esc(label) + '</span><strong>' + esc(val ?? '--') + '</strong>' + bar + '</div>';
-    }).join('');
+    renderPoolHero({ waiting, totalN, onlineN, offlineN: Number(d.offline || 0), pct, active: state.activeNumbers.length || d.active || 0, saved: d.saved || 0 });
     $('#h-total').textContent = waiting ? '…' : String(d.total ?? 0);
     $('#h-online').textContent = waiting ? '…' : String(d.online ?? 0);
     $('#h-offline').textContent = waiting ? '…' : String(d.offline ?? 0);
     const headStatus = $('#head-status-label');
-    if (headStatus && !waiting) headStatus.textContent = 'ONLINE · ' + onlineN;
+    if (headStatus && !waiting) headStatus.innerHTML = 'ONLINE<span class="pill-count"> · ' + esc(onlineN) + '</span>';
     syncNavIndicators();
   } catch {
-    $('#numberStats').innerHTML = '<div class="stat"><span>Total</span><strong>--</strong></div><div class="stat green"><span>Online</span><strong>--</strong></div><div class="stat red"><span>Offline</span><strong>--</strong></div><div class="stat sky"><span>Active</span><strong>0</strong></div><div class="stat amber"><span>Saved</span><strong>0</strong></div>';
+    renderPoolHero({ failed: true });
   }
 }
 
@@ -2188,6 +2229,23 @@ function updateHistoryStatsAndTabs() {
   const set = (id, v) => { const el = $(id); if (el) el.textContent = String(v); };
   set('#hs-total', all); set('#hs-saved', saved); set('#hs-used', used); set('#hs-unused', unused);
   set('#ht-all', all); set('#ht-saved', saved); set('#ht-used', used); set('#ht-unused', unused); set('#ht-online', online);
+  // Ring: share of used / not used / unmarked, from the real counts
+  const C = 2 * Math.PI * 48;
+  const parts = [['#hsSegUsed', used], ['#hsSegUnused', unused], ['#hsSegNew', Math.max(0, all - used - unused)]];
+  const nonZero = parts.filter(([, v]) => v > 0).length;
+  let offset = 0;
+  parts.forEach(([id, v]) => {
+    const el = $(id);
+    if (!el) return;
+    const len = all > 0 ? (v / all) * C : 0;
+    const gap = nonZero > 1 && len > 4 ? 3 : 0;
+    el.style.strokeDasharray = Math.max(0, len - gap).toFixed(2) + ' ' + C.toFixed(2);
+    el.style.strokeDashoffset = (-offset).toFixed(2);
+    offset += len;
+  });
+  set('#hsRingPct', all > 0 ? Math.round((used / all) * 100) + '%' : '0');
+  const ringLabel = $('#historyStats .hs-ring-center span');
+  if (ringLabel) ringLabel.textContent = all > 0 ? 'used' : 'no numbers yet';
 }
 
 function renderHistory() {
@@ -2213,35 +2271,41 @@ function renderHistory() {
   }
 
   const box = $('#historyList');
+  const grouped = sortMode === 'newest';
+  const today0 = new Date(); today0.setHours(0, 0, 0, 0);
+  const dayOf = (iso) => { const t = new Date(iso); if (isNaN(t)) return 'Earlier'; const d0 = new Date(t); d0.setHours(0, 0, 0, 0); const diff = Math.round((today0 - d0) / 864e5); return diff === 0 ? 'Today' : diff === 1 ? 'Yesterday' : t.toLocaleDateString([], { day: 'numeric', month: 'short', year: t.getFullYear() === today0.getFullYear() ? undefined : 'numeric' }); };
+  const dayCount = {};
+  if (grouped) rows.forEach((r) => { const k = dayOf(r.used_at); dayCount[k] = (dayCount[k] || 0) + 1; });
+  let lastDay = '';
   box.innerHTML = rows.length ? rows.map((row) => {
     const st = row.usage_status || 'new';
-    const usage = st === 'used' ? 'Used ✓' : (st === 'unused' ? 'Not used ×' : 'Unmarked');
+    const usage = st === 'used' ? 'Used' : (st === 'unused' ? 'Not used' : 'Unmarked');
+    const dk = grouped ? dayOf(row.used_at) : '';
+    const dayHead = grouped && dk !== lastDay ? '<div class="history-day"><span>' + esc(dk) + '</span><i aria-hidden="true"></i><b>' + dayCount[dk] + '</b></div>' : '';
+    if (grouped) lastDay = dk;
+    const whenD = new Date(row.used_at);
+    const whenTxt = isNaN(whenD) ? '' : (grouped ? whenD.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : whenD.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
     const liveLabel = row.live_status === 'online' ? 'Online now' : (row.live_status === 'offline' ? 'Offline now' : (row.live_status === 'checking' ? 'Checking…' : 'Not checked'));
     const liveClass = row.live_status === 'online' ? 'online' : 'offline';
     const checked = row.live_checked_at ? (' · checked ' + new Date(row.live_checked_at).toLocaleTimeString()) : '';
     const canUse = row.live_status !== 'offline' && row.live_status !== 'checking';
     const rid = esc(row.id);
 
-    return '<article class="history-card">' +
-      '<div class="history-main">' +
-        '<div class="history-num-row"><span class="history-number">' + esc(row.phone_number || 'Not detected') + '</span>' +
+    const seg = (val, label, title) => '<button type="button" class="' + (st === val ? 'selected' : '') + '" aria-pressed="' + (st === val) + '" data-history-usage="' + val + '" data-history-id="' + rid + '" title="' + title + '">' + label + '</button>';
+    return dayHead + '<article class="history-card hc" data-usage="' + esc(st) + '" data-live="' + esc(row.live_status || 'unknown') + '">' +
+      '<div class="hc-top">' +
+        '<div class="hc-num"><span class="history-number">' + esc(row.phone_number || 'Not detected') + '</span>' +
         (row.phone_number ? '<button type="button" class="copy-chip" data-copy-history="' + rid + '">Copy</button>' : '') + '</div>' +
-        '<span>' + esc(row.panel_name) + ' · ' + esc(row.device_name || row.device_id) + '</span>' +
-        '<small>' + new Date(row.used_at).toLocaleString() + esc(checked) + '</small>' +
+        '<button type="button" class="hc-star' + (row.is_saved ? ' on' : '') + '" data-save-history="' + rid + '" aria-pressed="' + Boolean(row.is_saved) + '" aria-label="' + (row.is_saved ? 'Unsave this number' : 'Save this number') + '" title="' + (row.is_saved ? 'Saved' : 'Save') + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3.2 2.6 5.5 6 .8-4.4 4.2 1.1 6L12 16.8l-5.3 2.9 1.1-6-4.4-4.2 6-.8Z"/></svg></button>' +
       '</div>' +
-      '<div class="history-meta-row">' +
-        '<span class="status ' + liveClass + '">' + liveLabel + '</span>' +
-        '<span class="badge usage-' + esc(st) + '">' + usage + '</span>' +
-        '<div class="usage-circles">' +
-          '<button type="button" class="' + (st === 'used' ? 'selected' : '') + '" data-history-usage="used" data-history-id="' + rid + '" title="Used">✓</button>' +
-          '<button type="button" class="' + (st === 'unused' ? 'selected' : '') + '" data-history-usage="unused" data-history-id="' + rid + '" title="Received but not used">×</button>' +
-          '<button type="button" class="' + (st === 'new' ? 'selected' : '') + '" data-history-usage="new" data-history-id="' + rid + '" title="Clear status">○</button>' +
+      '<div class="hc-sub"><span>' + esc(row.panel_name) + '</span><span>' + esc(row.device_name || row.device_id) + '</span>' + (whenTxt ? '<time>' + esc(whenTxt) + '</time>' : '') + '</div>' +
+      '<div class="hc-status"><span class="status ' + liveClass + '">' + liveLabel + esc(checked) + '</span><span class="badge usage-' + esc(st) + '">' + usage + '</span></div>' +
+      '<div class="hc-actions">' +
+        '<div class="hc-seg" role="group" aria-label="Mark this number">' + seg('used', 'Used', 'OTP used') + seg('unused', 'Not used', 'Received but not used') + seg('new', 'Clear', 'Clear status') + '</div>' +
+        '<div class="hc-btns">' +
+          '<button type="button" class="small-button secondary" data-check-history="' + rid + '" ' + (row.live_status === 'checking' ? 'disabled' : '') + '>' + (row.live_status === 'checking' ? 'Checking…' : 'Check') + '</button>' +
+          '<button type="button" class="small-button primary" data-use-history="' + rid + '" ' + (canUse ? '' : 'disabled title="Check online status first"') + '>Use again</button>' +
         '</div>' +
-      '</div>' +
-      '<div class="history-btn-row">' +
-        '<button type="button" class="small-button secondary" data-check-history="' + rid + '" ' + (row.live_status === 'checking' ? 'disabled' : '') + '>' + (row.live_status === 'checking' ? 'Checking…' : 'Check status') + '</button>' +
-        '<button type="button" class="small-button primary" data-use-history="' + rid + '" ' + (canUse ? '' : 'disabled title="Check online status first"') + '>Use again</button>' +
-        '<button type="button" class="small-button secondary" data-save-history="' + rid + '">' + (row.is_saved ? 'Unsave' : 'Save') + '</button>' +
       '</div>' +
     '</article>';
   }).join('') : '<div class="empty">No number history matches this filter.</div>';
@@ -3239,7 +3303,7 @@ loadSession();
   pages.forEach(function(s){ s.__ab3on=s.classList.contains('active'); pmo.observe(s,{attributes:true,attributeFilter:['class']}); });
 
   /* 3. 3D pointer tilt with light that follows the pointer (mouse hover, touch press) */
-  var TILT='.stat,.wallet-hero,.pay-pack-card,.pay-plan-card,.history-card,.api-key-card,.current-number,.otp-spotlight,.membership-pass,.cap-tile,.profile-time-grid>div,.h-stat';
+  var TILT='.pool-hero,.history-stats,.stat,.wallet-hero,.pay-pack-card,.pay-plan-card,.history-card,.api-key-card,.current-number,.otp-spotlight,.membership-pass,.cap-tile,.profile-time-grid>div,.h-stat';
   var cur=null,raf=0,px=0,py=0;
   function apply(){ raf=0; if(!cur) return; var r=cur.getBoundingClientRect(); if(!r.width) return; var x=(px-r.left)/r.width,y=(py-r.top)/r.height; var max=r.width>300?4:8;
     cur.style.transform='perspective(800px) rotateX('+((.5-y)*max).toFixed(2)+'deg) rotateY('+((x-.5)*max).toFixed(2)+'deg) translateY(-2px)';
@@ -3333,6 +3397,51 @@ loadSession();
   var hist=document.getElementById('historyList');
   if(hist) new MutationObserver(function(){ var sig=[].map.call(hist.querySelectorAll('.history-number'),function(n){return n.textContent;}).join(',').slice(0,400);
     if(hist.__sig===sig) return; hist.__sig=sig; if(vis(hist)) rise([].slice.call(hist.children,0,8),45); }).observe(hist,{childList:true});
+})();
+</script>
+<script>
+/* Round 3: contact link inside Telegram, live pool count-up, SIM card + listening timer, SMS radar */
+(function(){
+  var reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  var contact=document.getElementById('headContact');
+  if(contact) contact.addEventListener('click',function(e){ var tg=window.Telegram&&window.Telegram.WebApp; if(tg&&tg.initData&&tg.openTelegramLink){ e.preventDefault(); tg.openTelegramLink('https://t.me/indiaAicoder'); } });
+
+  var pool=document.getElementById('numberStats'), lastCount=null;
+  if(pool) new MutationObserver(function(){ var s=pool.querySelector('.pool-count strong[data-count]'); if(!s) return; var to=Number(s.dataset.count); var from=lastCount==null?0:lastCount; lastCount=to;
+    if(reduce||document.hidden||from===to||!isFinite(to)){ s.textContent=String(to); return; }
+    var t0=performance.now(), dur=Math.min(1200,500+Math.abs(to-from)*3), done=false;
+    function finish(){ if(done) return; done=true; s.textContent=String(to); }
+    setTimeout(finish,dur+80);
+    (function step(now){ if(done||!s.isConnected) return; var k=Math.min(1,(now-t0)/dur), e=1-Math.pow(1-k,3); s.textContent=String(Math.round(from+(to-from)*e)); if(k<1) requestAnimationFrame(step); else finish(); })(t0);
+  }).observe(pool,{childList:true});
+
+  var cur=document.getElementById('currentNumber'), spot=document.getElementById('otpSpotlight'), startAt={};
+  function fmt(ms){ var s=Math.max(0,Math.floor(ms/1000)), m=Math.floor(s/60); s%=60; return m+':'+(s<10?'0':'')+s; }
+  function otpShown(){ return !!(spot&&!spot.classList.contains('hidden')&&spot.querySelector('.otp-spotlight-info b')); }
+  function paint(){ var el=cur&&cur.querySelector('.sim-listen'); if(!el) return; var got=otpShown();
+    el.classList.toggle('got',got); el.querySelector('.sl-text').textContent=got?'OTP received':'Listening for SMS';
+    el.querySelector('b').textContent=fmt(Date.now()-(startAt[cur.__simKey]||Date.now())); }
+  function decorate(){ if(!cur) return; var st=cur.querySelector('.number-value-row strong'); var single=!!st&&!cur.querySelector('.multi-number-summary');
+    cur.classList.toggle('is-sim',single); if(!single) return;
+    var key=(st.getAttribute('aria-label')||st.textContent).replace(/\s+/g,''); cur.__simKey=key; if(!startAt[key]) startAt[key]=Date.now();
+    if(!cur.querySelector('.sim-listen')){ var d=document.createElement('div'); d.className='sim-listen';
+      d.innerHTML='<span class="sl-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><em class="sl-text">Listening for SMS</em><b>0:00</b>'; cur.appendChild(d); }
+    paint(); }
+  if(cur){ new MutationObserver(decorate).observe(cur,{childList:true,attributes:true,attributeFilter:['class']}); decorate(); }
+  if(spot) new MutationObserver(paint).observe(spot,{childList:true,attributes:true,attributeFilter:['class']});
+  setInterval(function(){ if(document.hidden) return; var n=document.getElementById('numbers'); if(n&&n.classList.contains('active')) paint(); },1000);
+
+  var list=document.getElementById('smsList');
+  if(list&&list.parentNode){ var rad=document.createElement('div'); rad.className='sms-listen'; rad.hidden=true; rad.setAttribute('role','status');
+    rad.innerHTML='<span class="sms-radar" aria-hidden="true"></span><div><b>Listening for new SMS</b><span>Messages to your number show up here by themselves.</span></div>';
+    list.parentNode.insertBefore(rad,list);
+    var filt=document.getElementById('smsFilter');
+    var syncRad=function(){ var hasNum=!!(cur&&(cur.querySelector('.number-value-row')||cur.querySelector('.multi-number-summary'))); var empty=!list.querySelector('article'); var filtered=!!(filt&&filt.value.trim());
+      var show=hasNum&&empty&&!filtered; if(rad.hidden===show) rad.hidden=!show; list.classList.toggle('ab3-hide-empty',show); };
+    new MutationObserver(syncRad).observe(list,{childList:true,attributes:true,attributeFilter:['class']});
+    if(cur) new MutationObserver(syncRad).observe(cur,{childList:true});
+    if(filt) filt.addEventListener('input',syncRad); syncRad(); }
 })();
 </script>
 </body>

@@ -158,6 +158,33 @@ function parseTimestamp(raw: unknown): number | null {
 
 // ─── Device parsing ──────────────────────────────────────────────────────────
 
+// ─── SIM company detection ─────────────────────────────────────────────
+// Panels fill these fields differently; some put a seller handle ("@name") or a
+// network type ("4G", "WIFI") in them. Prefer a value that names a known Indian
+// carrier, then any plausible operator name, else "" (not reported).
+const DEVICE_CARRIER_FIELDS = [
+  "simOperator", "sim_operator", "simCarrier", "carrierName", "carrier", "networkOperatorName",
+  "operatorName", "operator_name", "operator", "service_provider", "provider", "networkName",
+  "network_name", "mobileNetwork", "isp", "netName", "network",
+];
+const KNOWN_CARRIER_RE = /\bjio\b|reliance|airtel|bharti|bsnl|mtnl|cellone|vodafone|\bvoda\b|\bidea\b|\bvi\b|\bvi\s*india\b/i;
+const NOT_A_CARRIER_RE = /^@|https?:|t\.me|^[-_.#\d\s]+$|^sim\s*\d*$|^(unknown|null|undefined|none|n\/a|na|wifi|wi-fi|mobile|cellular|lte|volte|[2345]g|gsm|cdma|umts|hspa\+?|edge|true|false|emergency calls only|no service)$/i;
+function cleanCarrier(value: unknown): string {
+  const v = typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
+  if (!v || v.length > 40 || NOT_A_CARRIER_RE.test(v)) return "";
+  return v;
+}
+function pickCarrierName(obj: Record<string, unknown>, fields: string[]): string {
+  let fallback = "";
+  for (const key of fields) {
+    const v = cleanCarrier(obj[key]);
+    if (!v) continue;
+    if (KNOWN_CARRIER_RE.test(v)) return v;
+    if (!fallback) fallback = v;
+  }
+  return fallback;
+}
+
 function parseDevices(
   data: unknown,
   panelId: number,
@@ -171,20 +198,17 @@ function parseDevices(
     if (!raw || typeof raw !== "object") continue;
     const d = raw as Record<string, unknown>;
 
-    // Parse SIMs
-    const simsRaw = d.sims || d.simDetails;
+    // Parse SIMs (array or Firebase object map; operator can live under several names)
+    const simsRaw = d.sims || d.simDetails || d.simInfo || d.sim_info;
+    const simList: unknown[] = Array.isArray(simsRaw) ? simsRaw : (simsRaw && typeof simsRaw === "object" ? Object.values(simsRaw as Record<string, unknown>) : []);
     const sims: FirebaseSim[] = [];
-    if (Array.isArray(simsRaw)) {
-      for (const s of simsRaw) {
-        if (s && typeof s === "object") {
-          sims.push({
-            phoneNumber: String((s as Record<string, unknown>).phoneNumber || ""),
-            operator: String(
-              (s as Record<string, unknown>).operator ||
-              (s as Record<string, unknown>).service_provider || ""
-            ),
-          });
-        }
+    for (const s of simList) {
+      if (s && typeof s === "object") {
+        const so = s as Record<string, unknown>;
+        sims.push({
+          phoneNumber: String(so.phoneNumber || so.number || so.mobNo || ""),
+          operator: pickCarrierName(so, ["operator", "carrierName", "carrier", "service_provider", "simOperator", "operatorName", "displayName", "provider"]),
+        });
       }
     }
 
@@ -261,7 +285,7 @@ function parseDevices(
       sms: embeddedSms,
       manufacturer: String(d.manufacturer || d.brand || ""),
       androidVersion: String(d.androidVersion || d.android_version || d.osVersion || ""),
-      provider: String(d.provider || d.operator || d.carrier || sims[0]?.operator || ""),
+      provider: sims.find((sim) => sim.operator)?.operator || pickCarrierName(d, DEVICE_CARRIER_FIELDS),
       networkType: String(d.networkType || d.network_type || ""),
     });
   }
