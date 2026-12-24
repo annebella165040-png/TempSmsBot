@@ -320,6 +320,42 @@ label{display:block;font-size:12px;font-weight:600;color:var(--dim);margin-botto
 html{font-synthesis:none}
 .logo-title{font-weight:400;letter-spacing:.04em;text-transform:uppercase}
 .card-title{font-weight:400;letter-spacing:.05em;text-transform:uppercase}
+
+/* ── ANNEBELLA 3D MOTION KIT: brand coin, orbit ring, nav icon flip, pointer tilt ── */
+.ab3-coin-wrap{position:relative;width:68px;height:68px;perspective:640px}
+.ab3-bob{position:absolute;inset:0;transform-style:preserve-3d;animation:ab3-bob 4.2s ease-in-out infinite}
+.ab3-coin-front b{font-family:var(--font-display);font-weight:400;font-size:28px;line-height:1;color:#FFFFFF;text-shadow:0 1px 2px rgba(4,12,31,.35)}
+.ab3-coin{position:absolute;inset:0;transform-style:preserve-3d;animation:ab3-spin 9s linear infinite}
+.ab3-coin>i{position:absolute;inset:0;border-radius:50%;background:linear-gradient(90deg,#0E3266,#2E6FC0 50%,#0E3266)}
+.ab3-coin-face{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;overflow:hidden;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.ab3-coin-front{transform:translateZ(5px);background:radial-gradient(circle at 34% 28%,#7AC3F8,#3B9EF5 38%,#1A5BAA 78%);box-shadow:inset 0 0 0 3px rgba(255,255,255,.38),inset 0 -6px 12px rgba(4,12,31,.25)}
+.ab3-coin-front svg{width:30px;height:30px;stroke:#FFFFFF;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px rgba(4,12,31,.35))}
+.ab3-coin-back{transform:rotateY(180deg) translateZ(5px);background:#0A1D40;box-shadow:inset 0 0 0 3px rgba(143,210,251,.4)}
+.ab3-coin-back img{width:100%;height:100%;display:block}
+.ab3-coin-shadow{position:absolute;left:14%;right:14%;bottom:-16px;height:10px;border-radius:50%;background:radial-gradient(closest-side,rgba(2,8,22,.55),transparent);animation:ab3-shadow 4.2s ease-in-out infinite}
+.ab3-ring3d{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px;border-radius:50%;border:1px dashed rgba(143,210,251,.38);transform-style:preserve-3d;animation:ab3-ring 7s linear infinite}
+.ab3-ring3d>b{position:absolute;left:50%;top:-5px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#3B9EF5;box-shadow:0 0 12px #3B9EF5,0 0 2px #fff}
+.ab3-ring3d.r2{width:110px;height:110px;margin:-55px;animation-duration:5s;animation-direction:reverse;border-color:rgba(143,210,251,.22)}
+.ab3-ring3d.r2>b{width:7px;height:7px;margin-left:-3.5px;top:-3.5px;background:#8FD2FB}
+@keyframes ab3-spin{to{transform:rotateY(360deg)}}
+@keyframes ab3-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes ab3-shadow{0%,100%{transform:scaleX(1);opacity:.9}50%{transform:scaleX(.82);opacity:.55}}
+@keyframes ab3-ring{from{transform:rotateX(72deg) rotateZ(0)}to{transform:rotateX(72deg) rotateZ(360deg)}}
+@keyframes ab3-navflip{0%{transform:perspective(300px) rotateY(0) scale(1)}45%{transform:perspective(300px) rotateY(200deg) scale(1.18)}100%{transform:perspective(300px) rotateY(360deg) scale(1)}}
+@keyframes ab3-logoflip{0%,86%{transform:perspective(400px) rotateY(0)}100%{transform:perspective(400px) rotateY(360deg)}}
+@keyframes ab3-rise{from{opacity:0;transform:perspective(1000px) rotateX(14deg) translateY(22px) scale(.98)}to{opacity:1;transform:none}}
+.ab3-tilt{transition:transform 420ms cubic-bezier(.16,1,.3,1),box-shadow 220ms ease;will-change:transform}
+.ab3-tilt.ab3-tilting{transition:transform 90ms linear,box-shadow 220ms ease}
+@media (prefers-reduced-motion:reduce){.ab3-bob,.ab3-coin,.ab3-coin-shadow,.ab3-ring3d,.ab3-orbit-ring{animation:none!important}}
+.login-orbit{position:relative;width:min(320px,86vw);height:150px;margin:-8px auto 2px}
+.login-orbit .ab3-stage{position:absolute;inset:0}
+.login-orbit .ab3-stage::before{content:"";position:absolute;left:6%;right:6%;top:50%;height:52%;transform:translateY(-50%);border:1px dashed rgba(59,158,245,.35);border-radius:50%}
+.login-orbit .ab3-core{position:absolute;top:50%;left:50%;width:70px;height:70px;margin:-35px;border-radius:19px;overflow:hidden;z-index:50;box-shadow:0 14px 30px rgba(4,12,31,.25),0 0 0 1px rgba(59,158,245,.25);animation:ab3-logoflip 10s cubic-bezier(.45,0,.2,1) infinite}
+.login-orbit .ab3-core img{width:100%;height:100%;display:block}
+.login-orbit .ab3-logo{position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px;border-radius:10px;display:grid;place-items:center;background:#FFFFFF;border:1px solid rgba(4,12,31,.08);box-shadow:0 8px 18px rgba(4,12,31,.12);will-change:transform,opacity}
+.login-orbit .ab3-logo img{width:18px;height:18px;display:block}
+.card{animation:ab3-rise 760ms cubic-bezier(.16,1,.3,1) 120ms both}
+@media (prefers-reduced-motion:reduce){.login-orbit .ab3-core,.card{animation:none!important}}
 </style>
 </head>
 <body>
@@ -328,9 +364,7 @@ html{font-synthesis:none}
 
 <div class="login-wrap">
   <div class="logo-area">
-    <div class="logo-hex">
-      <img class="logo-mark" src="/admin-logo.svg" alt="" aria-hidden="true" width="64" height="64"/>
-    </div>
+    <div class="login-orbit" aria-hidden="true"><div class="ab3-stage" id="ab3-stage"><div class="ab3-core"><img src="/admin-logo.svg" alt="" width="70" height="70"/></div></div></div>
     <h1 class="logo-title">AnneBella Panel</h1>
     <div class="logo-sub">Admin Control Centre</div>
     <span class="sec-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>TLS Encrypted · Session Auth</span>
@@ -384,6 +418,30 @@ function togglePw(){
     ctx.globalAlpha=1;requestAnimationFrame(draw);
   }
   draw();
+})();
+</script>
+<script>
+(function(){
+  var stage=document.getElementById('ab3-stage');if(!stage)return;
+  var slugs=['whatsapp','telegram','google','instagram','facebook','amazon','flipkart','paytm'];
+  var reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var items=slugs.map(function(s,i){var el=document.createElement('div');el.className='ab3-logo';
+    var im=document.createElement('img');im.alt=s;im.width=24;im.height=24;im.decoding='async';
+    im.src='https://api.iconify.design/simple-icons/'+s+'.svg?color=%23040C1F';el.appendChild(im);stage.appendChild(el);
+    return {el:el,a:i/slugs.length*Math.PI*2};});
+  var t0=performance.now(),raf=0,vis=true;
+  function frame(now){
+    var w=stage.clientWidth,h=stage.clientHeight,rx=w*0.42,ry=h*0.27,t=reduce?0:(now-t0)/1000*0.3;
+    for(var i=0;i<items.length;i++){var it=items[i],a=it.a+t,z=Math.sin(a),x=Math.cos(a)*rx,y=z*ry,sc=0.6+0.5*(z+1)/2;
+      it.el.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) scale('+sc.toFixed(3)+')';
+      it.el.style.opacity=(0.38+0.62*(z+1)/2).toFixed(2);it.el.style.zIndex=z>0?60:10;}
+    if(!reduce&&vis&&!document.hidden)raf=requestAnimationFrame(frame);
+  }
+  function go(){cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);}
+  if('IntersectionObserver' in window){new IntersectionObserver(function(e){vis=e[0].isIntersecting;if(vis)go();}).observe(stage);}
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)go();});
+  window.addEventListener('resize',function(){if(reduce)go();});
+  go();
 })();
 </script>
 </body>
@@ -1180,6 +1238,45 @@ html{font-synthesis:none}
 .ab3-logo img{width:24px;height:24px;display:block}
 @keyframes ab3-pulse{0%,100%{box-shadow:0 0 0 1px rgba(143,210,251,.35),0 0 32px rgba(59,158,245,.42)}50%{box-shadow:0 0 0 1px rgba(143,210,251,.55),0 0 62px rgba(59,158,245,.78)}}
 @media(prefers-reduced-motion:reduce){.ab3-core{animation:none}.stat-card{transition:none}}
+
+/* ── ANNEBELLA 3D MOTION KIT: brand coin, orbit ring, nav icon flip, pointer tilt ── */
+.ab3-coin-wrap{position:relative;width:68px;height:68px;perspective:640px}
+.ab3-bob{position:absolute;inset:0;transform-style:preserve-3d;animation:ab3-bob 4.2s ease-in-out infinite}
+.ab3-coin-front b{font-family:var(--font-display);font-weight:400;font-size:28px;line-height:1;color:#FFFFFF;text-shadow:0 1px 2px rgba(4,12,31,.35)}
+.ab3-coin{position:absolute;inset:0;transform-style:preserve-3d;animation:ab3-spin 9s linear infinite}
+.ab3-coin>i{position:absolute;inset:0;border-radius:50%;background:linear-gradient(90deg,#0E3266,#2E6FC0 50%,#0E3266)}
+.ab3-coin-face{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;overflow:hidden;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.ab3-coin-front{transform:translateZ(5px);background:radial-gradient(circle at 34% 28%,#7AC3F8,#3B9EF5 38%,#1A5BAA 78%);box-shadow:inset 0 0 0 3px rgba(255,255,255,.38),inset 0 -6px 12px rgba(4,12,31,.25)}
+.ab3-coin-front svg{width:30px;height:30px;stroke:#FFFFFF;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 1px rgba(4,12,31,.35))}
+.ab3-coin-back{transform:rotateY(180deg) translateZ(5px);background:#0A1D40;box-shadow:inset 0 0 0 3px rgba(143,210,251,.4)}
+.ab3-coin-back img{width:100%;height:100%;display:block}
+.ab3-coin-shadow{position:absolute;left:14%;right:14%;bottom:-16px;height:10px;border-radius:50%;background:radial-gradient(closest-side,rgba(2,8,22,.55),transparent);animation:ab3-shadow 4.2s ease-in-out infinite}
+.ab3-ring3d{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px;border-radius:50%;border:1px dashed rgba(143,210,251,.38);transform-style:preserve-3d;animation:ab3-ring 7s linear infinite}
+.ab3-ring3d>b{position:absolute;left:50%;top:-5px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#3B9EF5;box-shadow:0 0 12px #3B9EF5,0 0 2px #fff}
+.ab3-ring3d.r2{width:110px;height:110px;margin:-55px;animation-duration:5s;animation-direction:reverse;border-color:rgba(143,210,251,.22)}
+.ab3-ring3d.r2>b{width:7px;height:7px;margin-left:-3.5px;top:-3.5px;background:#8FD2FB}
+@keyframes ab3-spin{to{transform:rotateY(360deg)}}
+@keyframes ab3-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes ab3-shadow{0%,100%{transform:scaleX(1);opacity:.9}50%{transform:scaleX(.82);opacity:.55}}
+@keyframes ab3-ring{from{transform:rotateX(72deg) rotateZ(0)}to{transform:rotateX(72deg) rotateZ(360deg)}}
+@keyframes ab3-navflip{0%{transform:perspective(300px) rotateY(0) scale(1)}45%{transform:perspective(300px) rotateY(200deg) scale(1.18)}100%{transform:perspective(300px) rotateY(360deg) scale(1)}}
+@keyframes ab3-logoflip{0%,86%{transform:perspective(400px) rotateY(0)}100%{transform:perspective(400px) rotateY(360deg)}}
+@keyframes ab3-rise{from{opacity:0;transform:perspective(1000px) rotateX(14deg) translateY(22px) scale(.98)}to{opacity:1;transform:none}}
+.ab3-tilt{transition:transform 420ms cubic-bezier(.16,1,.3,1),box-shadow 220ms ease;will-change:transform}
+.ab3-tilt.ab3-tilting{transition:transform 90ms linear,box-shadow 220ms ease}
+@media (prefers-reduced-motion:reduce){.ab3-bob,.ab3-coin,.ab3-coin-shadow,.ab3-ring3d,.ab3-orbit-ring{animation:none!important}}
+.tab-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:118px;padding:20px 24px;margin-bottom:16px;border-radius:20px;border:1px solid rgba(59,158,245,.3);
+  background:radial-gradient(70% 120% at 85% 50%,#17488A 0%,#0A1D40 52%,#040C1F 100%);box-shadow:0 22px 48px -22px rgba(4,12,31,.5);color:#EEF6FD}
+.tab-hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,rgba(238,246,253,.1) 1px,transparent 1.4px) 0 0/18px 18px;-webkit-mask-image:linear-gradient(90deg,#000,transparent 70%);mask-image:linear-gradient(90deg,#000,transparent 70%)}
+.tab-hero-eyebrow{font-size:11.5px;font-weight:600;color:#8FD2FB;margin-bottom:4px}
+.tab-hero h2{font-family:var(--font-display);font-weight:400;font-size:clamp(1.6rem,2.6vw,2.2rem);line-height:1;letter-spacing:.02em;text-transform:uppercase;color:#EEF6FD}
+.tab-hero p{margin-top:8px;font-size:13px;color:#A9BCD3;max-width:52ch}
+.tab-hero-3d{position:relative;flex:0 0 170px;height:96px;display:grid;place-items:center;transform-style:preserve-3d;perspective:700px}
+@media(max-width:600px){.tab-hero{min-height:96px;padding:16px 16px}.tab-hero-3d{flex-basis:96px;transform:scale(.8)}.tab-hero p{display:none}}
+.nav-item.active .nav-icon svg,.bnav-item.active svg{animation:ab3-navflip 640ms cubic-bezier(.16,1,.3,1)}
+.logo-hex{animation:ab3-logoflip 10s cubic-bezier(.45,0,.2,1) infinite}
+.stat-card{background:radial-gradient(160px circle at var(--mx,50%) var(--my,-40%),rgba(59,158,245,.13),transparent 70%),linear-gradient(180deg,#FFFFFF,#F7FBFF)}
+@media (prefers-reduced-motion:reduce){.nav-item.active .nav-icon svg,.bnav-item.active svg,.logo-hex{animation:none!important}}
 </style>
 </head>
 <body>
@@ -3048,6 +3145,46 @@ loadDashboard();
   document.addEventListener('visibilitychange',function(){if(!document.hidden)go();});
   window.addEventListener('resize',function(){if(reduce)go();});
   go();
+})();
+</script>
+<script>
+(function(){
+  var reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var EASE='cubic-bezier(.16,1,.3,1)';
+  var SUBS={panels:'Connected Firebase panels and their devices',adminnumber:'Claim live numbers and read OTPs as admin',history:'Every number claimed and the SMS it received',
+    users:'Telegram bot users, credits and access',api:'Public API keys, usage and docs',payments:'UPI orders, credit packs and web panel plans',
+    giftcards:'Gift vouchers, tasks and payment settings',broadcast:'Send one message to all bot users',channels:'Telegram channels users must join'};
+  function vis(el){ return !!(el&&(el.offsetWidth||el.offsetHeight||el.getClientRects().length)); }
+  function coin(front){ var w=document.createElement('div'); w.className='ab3-coin-wrap'; var b=document.createElement('div'); b.className='ab3-bob'; var c=document.createElement('div'); c.className='ab3-coin';
+    for(var z=-4;z<=4;z++){ var i=document.createElement('i'); i.style.transform='translateZ('+z+'px)'; c.appendChild(i); }
+    c.insertAdjacentHTML('beforeend','<div class="ab3-coin-face ab3-coin-front">'+front+'</div><div class="ab3-coin-face ab3-coin-back"><img src="/admin-logo.svg" alt=""></div>');
+    b.appendChild(c); w.appendChild(b); w.insertAdjacentHTML('beforeend','<span class="ab3-coin-shadow"></span>'); return w; }
+  document.querySelectorAll('.section').forEach(function(sec){ var id=sec.id.replace('tab-',''); if(id==='dashboard'||sec.querySelector('.tab-hero')) return;
+    var nav=document.querySelector('.nav-item[data-tab="'+id+'"]'), svg=nav?nav.querySelector('svg'):null;
+    var title=(typeof TAB_TITLES!=='undefined'&&TAB_TITLES[id])||(nav?nav.textContent.trim():id);
+    var h=document.createElement('div'); h.className='tab-hero';
+    h.innerHTML='<div class="tab-hero-text"><div class="tab-hero-eyebrow">AnneBella Panel</div><h2></h2><p></p></div><div class="tab-hero-3d" aria-hidden="true"><span class="ab3-ring3d"><b></b></span><span class="ab3-ring3d r2"><b></b></span></div>';
+    h.querySelector('h2').textContent=title; var p=h.querySelector('p'); if(SUBS[id]) p.textContent=SUBS[id]; else p.parentNode.removeChild(p);
+    h.querySelector('.tab-hero-3d').appendChild(coin(svg?svg.outerHTML:'<b>A</b>')); sec.insertBefore(h,sec.firstChild); });
+
+  function rise(list){ if(reduce) return; list.forEach(function(el,i){ if(!el||!el.animate) return;
+    el.animate([{opacity:0,transform:'perspective(1100px) rotateX(11deg) translateY(20px) scale(.985)'},{opacity:1,transform:'none'}],{duration:580,delay:i*45+i*i*2,easing:EASE,fill:'backwards'}); }); }
+  function items(sec){ var out=[]; [].forEach.call(sec.children,function(c){ if(!vis(c)) return; var kids=[].filter.call(c.children,vis);
+    if(/(stats-grid|analytics-bento|grid-2|two-col)/.test(c.className)&&kids.length>1) out.push.apply(out,kids); else out.push(c); }); return out.slice(0,12); }
+  var mo=new MutationObserver(function(ms){ ms.forEach(function(m){ var s=m.target,on=s.classList.contains('active'); if(on&&!s.__on) rise(items(s)); s.__on=on; }); });
+  document.querySelectorAll('.section').forEach(function(s){ s.__on=s.classList.contains('active'); mo.observe(s,{attributes:true,attributeFilter:['class']}); if(s.__on) rise(items(s)); });
+
+  var TILT='.stat-card,.an-kpi,.pay-plan-tile,.tab-hero,.ops-hero';
+  var cur=null,raf=0,px=0,py=0;
+  function apply(){ raf=0; if(!cur) return; var r=cur.getBoundingClientRect(); if(!r.width) return; var x=(px-r.left)/r.width,y=(py-r.top)/r.height,max=r.width>420?2.5:8;
+    cur.style.transform='perspective(900px) rotateX('+((.5-y)*max).toFixed(2)+'deg) rotateY('+((x-.5)*max).toFixed(2)+'deg) translateY(-2px)';
+    cur.style.setProperty('--mx',(x*100).toFixed(1)+'%'); cur.style.setProperty('--my',(y*100).toFixed(1)+'%'); }
+  function release(el){ if(!el) return; el.classList.remove('ab3-tilting'); el.style.transform=''; }
+  if(!reduce&&window.matchMedia&&matchMedia('(hover:hover) and (pointer:fine)').matches){
+    document.addEventListener('pointermove',function(e){ var t=e.target.closest?e.target.closest(TILT):null; if(t!==cur){ release(cur); cur=t; if(cur) cur.classList.add('ab3-tilt','ab3-tilting'); }
+      px=e.clientX; py=e.clientY; if(cur&&!raf) raf=requestAnimationFrame(apply); },{passive:true});
+    document.documentElement.addEventListener('mouseleave',function(){ release(cur); cur=null; });
+  }
 })();
 </script>
 </body>
