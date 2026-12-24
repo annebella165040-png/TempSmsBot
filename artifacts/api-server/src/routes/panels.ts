@@ -24,9 +24,36 @@ function normalizeFirebaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, "").toLowerCase();
 }
 
-async function notifyPanelDevices(panel: typeof panelsTable.$inferSelect): Promise<void> {
-  const devices = await fetchPanelDevices(panel.firebaseUrl, panel.secretKey, panel.id, panel.name);
-  await notifyNewPanel(panel.name, devices);
+async function mapPanelsWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      results[idx] = await fn(items[idx]);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+function summarizePanelDevices(panel: typeof panelsTable.$inferSelect, devices: FirebaseDevice[]) {
+  const totalDevices = devices.length;
+  const onlineDevices = devices.filter((device) => device.status).length;
+  const offlineDevices = Math.max(0, totalDevices - onlineDevices);
+  return {
+    id: panel.id,
+    name: panel.name,
+    firebaseUrl: panel.firebaseUrl,
+    createdAt: panel.createdAt.toISOString(),
+    totalDevices,
+    onlineDevices,
+    offlineDevices,
+  };
 }
 
 async function fetchPanelDevicesForAdmin(
@@ -76,17 +103,10 @@ router.post("/panels", async (req, res): Promise<void> => {
     })
     .returning();
 
-  void notifyPanelDevices(panel).catch(() => undefined);
+  const devices = await fetchPanelDevices(panel.firebaseUrl, panel.secretKey, panel.id, panel.name);
+  void notifyNewPanel(panel.name, devices).catch(() => undefined);
 
-  res.status(201).json({
-    id: panel.id,
-    name: panel.name,
-    firebaseUrl: panel.firebaseUrl,
-    createdAt: panel.createdAt.toISOString(),
-    totalDevices: 0,
-    onlineDevices: 0,
-    offlineDevices: 0,
-  });
+  res.status(201).json(summarizePanelDevices(panel, devices));
 });
 
 router.post("/panels/bulk", async (req, res): Promise<void> => {
@@ -141,20 +161,19 @@ router.post("/panels/bulk", async (req, res): Promise<void> => {
     })))
     .returning();
 
-  void notifyBulkPanelsAdded(inserted.map((panel) => ({ panelName: panel.name, devices: [] }))).catch(() => undefined);
+  const panelResults = await mapPanelsWithConcurrency(inserted, 6, async (panel) => ({
+    panel,
+    devices: await fetchPanelDevices(panel.firebaseUrl, panel.secretKey, panel.id, panel.name),
+  }));
+
+  void notifyBulkPanelsAdded(
+    panelResults.map(({ panel, devices }) => ({ panelName: panel.name, devices })),
+  ).catch(() => undefined);
 
   res.status(201).json({
     added: inserted.length,
     skipped: firebaseUrls.length - inserted.length,
-    panels: inserted.map((panel) => ({
-      id: panel.id,
-      name: panel.name,
-      firebaseUrl: panel.firebaseUrl,
-      createdAt: panel.createdAt.toISOString(),
-      totalDevices: 0,
-      onlineDevices: 0,
-      offlineDevices: 0,
-    })),
+    panels: panelResults.map(({ panel, devices }) => summarizePanelDevices(panel, devices)),
   });
 });
 

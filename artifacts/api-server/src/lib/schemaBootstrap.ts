@@ -41,7 +41,14 @@ const requiredColumns: Record<string, string[]> = {
 };
 
 async function query(sql: string): Promise<void> {
-  await pool.query(sql);
+  try {
+    await pool.query(sql);
+  } catch (err: any) {
+    if (err?.code === "23505" || err?.code === "42P07") {
+      return;
+    }
+    throw err;
+  }
 }
 
 export async function getCoreDatabaseSchemaStatus(): Promise<{
@@ -89,6 +96,11 @@ export async function getCoreDatabaseSchemaStatus(): Promise<{
 
 export async function ensureCoreDatabaseSchema(): Promise<void> {
   if (ready || !databaseConfigured) return;
+  const initialStatus = await getCoreDatabaseSchemaStatus();
+  if (initialStatus.ready) {
+    ready = true;
+    return;
+  }
 
   await query("CREATE SCHEMA IF NOT EXISTS public");
   await query("SET search_path TO public");

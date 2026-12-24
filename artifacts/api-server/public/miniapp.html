@@ -1,0 +1,2499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<meta name="theme-color" content="#06080E"/>
+<title>AnneBella TempSMS</title>
+<link rel="icon" href="/app-icon.svg" type="image/svg+xml"/>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/miniapp-ui.css"/>
+</head>
+<body>
+
+<div class="aurora-bg" aria-hidden="true"></div>
+<canvas id="stars" aria-hidden="true"></canvas>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- LOCKED MODAL -->
+<div id="lock-screen" class="lock-overlay" style="display:none">
+  <div class="lock-card">
+    <div class="lock-icon-wrap" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+    <h2 class="lock-title">Mini App Locked</h2>
+    <p class="lock-message" id="lock-message">
+      Locked now. To unlock it you need more credits.<br/>
+      Open Web Panel from bot dashboard to generate a 1 month license.
+    </p>
+    <div class="lock-meta">
+      <div><label>Required Credits</label><span>1,000</span></div>
+      <div><label>Current Credits</label><span id="lock-user-credits">0</span></div>
+    </div>
+    <div class="lock-buttons">
+      <button type="button" class="primary" onclick="openBot('web_panel')">Open Web Panel in Bot</button>
+      <button type="button" class="secondary" onclick="openBot('buy_credit')">Buy Credits</button>
+      <button type="button" class="text-button" onclick="openBot('support')">Contact Support</button>
+    </div>
+    <div class="lock-footer">
+      <button type="button" onclick="promptAdminKey()">Admin / Preview Access</button>
+    </div>
+  </div>
+</div>
+
+<div class="shell">
+  <main>
+    <!-- HEADER -->
+    <header id="tempHeader">
+      <div class="temp-logo-wrap"><div class="temp-logo"><img src="/app-icon.svg" alt="AnneBella logo" width="22" height="22"/></div></div>
+      <div class="temp-brand-col">
+        <div class="temp-brand-name">AnneBella TempSMS</div>
+        <div class="temp-brand-sub">Live OTP Suite</div>
+      </div>
+      <div class="header-utility">
+        <div class="live-pill" id="head-online-pill">
+          <span class="live-orb"><i></i></span>
+          <div class="live-copy">
+            <b id="head-status-label">ONLINE</b>
+            <small id="head-status-sub">Mesh ready</small>
+          </div>
+        </div>
+        <button type="button" class="head-credits-pill" id="head-credits-pill" onclick="setPage('profile')" title="View credits and membership">-- cr</button>
+        <div class="header-actions">
+          <button type="button" onclick="testAudio()" title="Test notification sound" aria-label="Test notification sound">
+            <span class="action-icon"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></span>
+            <span class="action-label">Alert</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- PAGE 1: HOME (LIVE TELEMETRY COMMAND CENTER) -->
+    <section id="home" class="page">
+      <div class="home-hero-card">
+        <div class="health-ring-wrap" aria-hidden="true">
+          <svg viewBox="0 0 96 96" class="health-ring-svg">
+            <circle cx="48" cy="48" r="38" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="8"/>
+            <circle id="homeHealthRing" cx="48" cy="48" r="38" fill="none" stroke="url(#homeRingGrad)" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 238.76"/>
+            <defs><linearGradient id="homeRingGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#10B981"/><stop offset="100%" stop-color="#38BDF8"/></linearGradient></defs>
+          </svg>
+          <div class="health-ring-center"><b id="homeHealthPct">--%</b><span>LIVE</span></div>
+        </div>
+        <div class="home-hero-copy">
+          <div class="home-hero-top">
+            <span class="section-meta">Live operations mesh</span>
+            <span id="homeSyncTime" class="sync-chip">Syncing…</span>
+          </div>
+          <h2>AnneBella TempSMS Command</h2>
+          <small id="homeMeshSub">Connected to live Firebase Realtime DB panels</small>
+          <div class="home-hero-cta">
+            <button type="button" class="primary" onclick="setPage('numbers')">Claim Live Number</button>
+            <button type="button" class="secondary" onclick="quickBatchFromHome(5)">Batch 5 Numbers</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats four" id="homeStats">
+        <div class="stat"><span>Total devices</span><strong id="h-total">--</strong></div>
+        <div class="stat green"><span>Online now</span><strong id="h-online">--</strong><div class="stat-micro-bar"><i id="h-online-bar" style="width:0%"></i></div></div>
+        <div class="stat red"><span>Offline</span><strong id="h-offline">--</strong></div>
+        <div class="stat amber"><span>Credits</span><strong id="h-credits">--</strong></div>
+      </div>
+
+      <div class="bento-two">
+        <div class="card">
+          <div class="card-head-inline" style="margin-bottom:10px">
+            <div>
+              <h3>Carrier availability</h3>
+              <p class="section-meta">Tap any carrier to jump straight to Numbers</p>
+            </div>
+            <span class="badge">Live pool</span>
+          </div>
+          <div id="homeCarrierBars" class="analytics-bars"><div class="empty-inline">Loading carrier telemetry…</div></div>
+        </div>
+        <div class="card">
+          <div class="card-head-inline" style="margin-bottom:10px">
+            <div>
+              <h3>Connected panel mesh</h3>
+              <p class="section-meta">Top active Firebase panels by online devices</p>
+            </div>
+            <button type="button" class="copy-chip" onclick="loadHomeOverview(true)">Refresh</button>
+          </div>
+          <div id="homePanelBars" class="analytics-bars"><div class="empty-inline">Loading panel health…</div></div>
+        </div>
+      </div>
+
+      <div class="bento-two">
+        <div id="smsNotificationCard" class="card notification-card">
+          <div class="notification-copy">
+            <span class="notification-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span>
+            <div>
+              <h3>Notification controls</h3>
+              <small id="smsNotificationDetail">Ringtone and vibration are enabled.</small>
+            </div>
+          </div>
+          <div class="notification-controls">
+            <div class="notification-option">
+              <div><b>Ringtone</b><span id="smsSoundState" class="status online">ON</span></div>
+              <label class="switch" title="Turn the SMS ringtone on or off">
+                <input id="smsSoundNotifications" type="checkbox" checked aria-label="SMS ringtone notifications"/>
+                <span></span>
+              </label>
+            </div>
+            <div class="notification-option">
+              <div><b>Vibration</b><span id="smsVibrationState" class="status online">ON</span></div>
+              <label class="switch" title="Turn SMS vibration on or off">
+                <input id="smsVibrationNotifications" type="checkbox" checked aria-label="SMS vibration notifications"/>
+                <span></span>
+              </label>
+            </div>
+          </div>
+          <button type="button" class="secondary small-button" onclick="testAudio()">Test Doraemon Tone</button>
+        </div>
+
+        <div id="otpVerifyCard" class="card notification-card mini-otp-toggle-card">
+          <div class="notification-copy">
+            <span class="notification-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+            <div>
+              <h3>OTP verification <span id="otpVerifyBadge" class="status online">2 hours</span></h3>
+              <small id="otpVerifyDetail">Verifies a recent OTP before assigning. Turn off for instant online-only mode.</small>
+            </div>
+          </div>
+          <div class="notification-option">
+            <div><b>Recent OTP check</b><span id="otpVerifyState" class="status online">ON</span></div>
+            <label class="switch" title="Turn recent OTP verification on or off">
+              <input id="otpVerifyToggle" type="checkbox" checked aria-label="Toggle recent OTP verification"/>
+              <span></span>
+            </label>
+          </div>
+          <div>
+            <p class="section-meta" style="margin-bottom:6px">Lookback window</p>
+            <div class="window-pills" id="otpWindowPills" role="group" aria-label="OTP lookback window">
+              <button type="button" class="win-pill" data-win="30">30m</button>
+              <button type="button" class="win-pill" data-win="60">1h</button>
+              <button type="button" class="win-pill active" data-win="120">2h</button>
+              <button type="button" class="win-pill" data-win="360">6h</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head-inline" style="margin-bottom:10px">
+          <div>
+            <h3>Recent activity</h3>
+            <p class="section-meta">Latest numbers claimed on your account</p>
+          </div>
+          <button type="button" class="secondary small-button" onclick="setPage('history')">View all history</button>
+        </div>
+        <div id="homeRecentList" class="recent-list"><div class="empty-inline">No recent activity yet.</div></div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: NUMBERS (PRO ACQUISITION & LIVE OTP ROOM) -->
+    <section id="numbers" class="page active">
+      <div id="numberStats" class="stats five"></div>
+
+      <div class="card number-room">
+        <div class="room-head-row" style="margin-bottom:10px">
+          <div>
+            <h3>Get number</h3>
+            <p id="numberRoomEyebrow" class="section-meta">Online · recent OTP verified · no repeats</p>
+          </div>
+          <button type="button" id="roomOtpModeBtn" class="mode-toggle-pill" onclick="toggleOtpModeQuick()">OTP Verified · 2h</button>
+        </div>
+
+        <div id="carrierQuickPills" class="pill-rail" style="margin-bottom:12px" role="group" aria-label="Quick carrier filter">
+          <button type="button" class="rail-pill active" data-qcarrier="all">All <b id="qc-all">--</b></button>
+          <button type="button" class="rail-pill" data-qcarrier="jio">Jio <b id="qc-jio">--</b></button>
+          <button type="button" class="rail-pill" data-qcarrier="airtel">Airtel <b id="qc-airtel">--</b></button>
+          <button type="button" class="rail-pill" data-qcarrier="vi">Vi <b id="qc-vi">--</b></button>
+          <button type="button" class="rail-pill" data-qcarrier="bsnl">BSNL <b id="qc-bsnl">--</b></button>
+          <button type="button" class="rail-pill" data-qcarrier="other">Other <b id="qc-other">--</b></button>
+        </div>
+
+        <div class="number-room-controls" style="margin-bottom:12px">
+          <div class="number-selectors">
+            <label class="selector-field">
+              <span>SIM carrier</span>
+              <select id="numberCarrier" class="compact-input" aria-label="SIM carrier filter">
+                <option value="all">All SIMs</option>
+                <option value="jio">Jio</option>
+                <option value="airtel">Airtel</option>
+                <option value="bsnl">BSNL</option>
+                <option value="vi">Vi / Vodafone</option>
+                <option value="idea">Idea</option>
+                <option value="other">Other carrier</option>
+              </select>
+            </label>
+            <label class="selector-field">
+              <span>Application OTP alert</span>
+              <select id="otpAppFilter" class="compact-input" aria-label="Application OTP notification filter">
+                <option value="all">All apps</option>
+                <option value="whatsapp">WhatsApp</option>
+                <option value="telegram">Telegram</option>
+                <option value="instagram">Instagram</option>
+                <option value="facebook">Facebook</option>
+                <option value="google">Google</option>
+                <option value="ceat">CEAT</option>
+                <option value="indian-gas">Indian Gas / Indane</option>
+                <option value="amazon">Amazon</option>
+                <option value="flipkart">Flipkart</option>
+                <option value="phonepe">PhonePe</option>
+                <option value="paytm">Paytm</option>
+                <option value="swiggy">Swiggy</option>
+                <option value="zomato">Zomato</option>
+                <option value="custom">Custom app / keyword</option>
+              </select>
+            </label>
+            <input id="otpAppCustom" class="compact-input hidden" type="text" maxlength="64" autocomplete="off" placeholder="App name or sender (e.g. Dream11)" aria-label="Custom application name or keyword"/>
+          </div>
+          <div class="number-action-buttons">
+            <button id="getNumber" class="primary" type="button">Get online number</button>
+            <div class="custom-number-group">
+              <select id="customNumberCount" class="compact-input" aria-label="How many custom numbers to get">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5" selected>5</option>
+                <option value="6">6</option>
+                <option value="7">7</option>
+                <option value="8">8</option>
+                <option value="9">9</option>
+                <option value="10">10</option>
+              </select>
+              <button id="getCustomNumbers" class="secondary custom-get-btn" type="button">Get 5 numbers</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3D Holographic Vault Scanner -->
+        <div id="numberScan" class="number-scan hidden" data-stage="inventory" role="status" aria-live="polite">
+          <div class="number-scan-visual holo-3d-visual" aria-hidden="true">
+            <div class="holo-3d-stage">
+              <div class="holo-gyro-x"></div>
+              <div class="holo-gyro-y"></div>
+              <div class="holo-cube">
+                <span class="cube-face front">+91</span>
+                <span class="cube-face back">SIM</span>
+                <span class="cube-face right">3D</span>
+                <span class="cube-face left">LIVE</span>
+                <span class="cube-face top"></span>
+                <span class="cube-face bottom"></span>
+              </div>
+              <div class="holo-core-glow"></div>
+            </div>
+          </div>
+          <div class="number-scan-copy">
+            <div class="scan-title-row">
+              <b id="numberScanTitle">Locking live number</b>
+              <span id="numberScanPercent">08%</span>
+            </div>
+            <div id="numberDigitRoll" class="number-digit-roll">+91 ••••• •••••</div>
+            <small id="numberScanDetail">Selecting unused online device…</small>
+            <div class="number-progress"><i id="numberScanBar"></i><span></span></div>
+            <div class="scan-phases">
+              <span data-scan-phase="inventory">Select pool</span>
+              <span data-scan-phase="panels">Live SIM</span>
+              <span id="numberVerifyPhase" data-scan-phase="verify">Number lock</span>
+            </div>
+          </div>
+          <div class="scan-telemetry" aria-hidden="true">
+            <span>3D VAULT</span>
+            <i></i>
+            <b>FAST</b>
+          </div>
+        </div>
+
+        <div id="currentNumber" class="number-empty">
+          <strong>Ready to assign a live number</strong>
+          <small id="emptyPoolSummary">Checking live online pool across connected panels…</small>
+          <div class="empty-presets">
+            <button type="button" class="primary" onclick="triggerPresetSingle()">Get 1 Live</button>
+            <button type="button" class="secondary" onclick="triggerPresetBatch(3)">Get 3 Batch</button>
+            <button type="button" class="secondary" onclick="triggerPresetBatch(5)">Get 5 Batch</button>
+          </div>
+        </div>
+
+        <div id="multiNumbers" class="multi-numbers hidden"></div>
+        <div id="deviceDetails" class="device-details hidden"></div>
+
+        <div id="numberUsage" class="usage-panel hidden">
+          <div>
+            <span class="usage-title">Previous number status</span>
+            <div id="usageCircles" class="usage-circles">
+              <button type="button" data-usage="used" title="Used">✓</button>
+              <button type="button" data-usage="unused" title="Received but not used">×</button>
+              <button type="button" data-usage="new" title="Clear status">○</button>
+            </div>
+          </div>
+          <div class="repeat-row">
+            <small id="repeatInfo">All blank = this number has not appeared before.</small>
+            <div id="repeatOutcomes" class="repeat-outcomes"></div>
+          </div>
+        </div>
+
+        <div id="numberActions" class="button-row hidden">
+          <button id="toggleDeviceDetails" type="button">View details</button>
+          <button id="saveNumber" type="button">Save number</button>
+          <button id="toggleSend" type="button">Send SMS</button>
+          <button id="toggleForward" type="button">Call forwarding</button>
+        </div>
+
+        <form id="sendForm" class="send-box hidden">
+          <input id="sendTo" placeholder="Recipient number"/>
+          <select id="simSlot">
+            <option value="1">SIM 1</option>
+            <option value="2">SIM 2</option>
+          </select>
+          <textarea id="sendMessage" rows="3" placeholder="Message"></textarea>
+          <button class="primary" type="submit">Send SMS command</button>
+        </form>
+
+        <form id="forwardForm" class="send-box forward-box hidden">
+          <select id="forwardMode">
+            <option value="enable">Enable forwarding</option>
+            <option value="disable">Disable forwarding</option>
+          </select>
+          <input id="forwardTo" inputmode="tel" placeholder="Forward calls to number"/>
+          <select id="forwardSim">
+            <option value="1">SIM 1</option>
+            <option value="2">SIM 2</option>
+          </select>
+          <button class="primary" type="submit">Queue forwarding command</button>
+          <small>Uses the carrier's unconditional call-forwarding USSD command. Device and SIM/network support are required.</small>
+        </form>
+      </div>
+
+      <!-- LIVE MERGED SMS INBOX -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="sms-head-meta">
+              <h3>SMS inbox</h3>
+              <span id="smsLiveIndicator" class="sms-live-chip"><i></i><span>LIVE · 2s</span></span>
+            </div>
+            <p id="smsInboxEyebrow" class="section-meta">Live 2-second refresh · all SMS alerts</p>
+          </div>
+          <div class="sms-tools">
+            <input id="smsFilter" class="compact-input" placeholder="Filter SMS…"/>
+            <button id="refreshSms" class="secondary" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Refresh</button>
+          </div>
+        </div>
+
+        <div class="sms-controls-bar">
+          <button type="button" id="toggleSmsPoll" class="sms-chip-btn" onclick="toggleSmsPolling()">Pause auto</button>
+          <button type="button" id="smsOtpOnlyToggle" class="sms-chip-btn" onclick="toggleSmsOtpOnly()">OTP only</button>
+          <span id="smsCountBadge" class="badge" style="margin-left:auto">0 messages</span>
+        </div>
+
+        <div id="otpSpotlight" class="otp-spotlight hidden"></div>
+        <div id="smsNumberChips" class="pill-rail hidden" style="margin-bottom:10px" role="group" aria-label="Filter inbox by active number"></div>
+        <div id="smsList" class="sms-list empty">Get a number to load SMS.</div>
+      </div>
+    </section>
+
+    <!-- PAGE 3: HISTORY (EXACT BULK SMS PARITY + POWER TOOLS) -->
+    <section id="history" class="page">
+      <div id="historyStats" class="history-stats">
+        <div class="h-stat"><span>Total</span><strong id="hs-total">0</strong></div>
+        <div class="h-stat amber"><span>Saved</span><strong id="hs-saved">0</strong></div>
+        <div class="h-stat green"><span>Used</span><strong id="hs-used">0</strong></div>
+        <div class="h-stat red"><span>Not used</span><strong id="hs-unused">0</strong></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head-inline" style="margin-bottom:10px">
+          <div>
+            <h3>Number history</h3>
+            <p class="section-meta">Reusable records · check a device only when needed</p>
+          </div>
+        </div>
+
+        <div class="history-toolbar">
+          <div class="history-search-row">
+            <input id="historyFilter" class="compact-input" placeholder="Search number or panel…"/>
+            <select id="historySort" class="compact-input" aria-label="Sort history">
+              <option value="newest">Newest</option>
+              <option value="online">Online first</option>
+              <option value="saved">Saved first</option>
+            </select>
+          </div>
+          <div class="history-power-row">
+            <button id="bulkCheckHistoryBtn" class="secondary small-button" type="button" onclick="bulkCheckHistory()">Check Live (5)</button>
+            <button id="exportHistoryBtn" class="secondary small-button" type="button" onclick="exportHistoryCsv()">CSV</button>
+            <button id="refreshHistoryBtn" class="secondary small-button" type="button" onclick="refreshHistoryManual()">Refresh</button>
+          </div>
+        </div>
+
+        <div id="historyTabs" class="history-tabs" role="group" aria-label="History filters">
+          <button type="button" class="h-pill active" data-hfilter="all" aria-pressed="true">All <b id="ht-all">0</b></button>
+          <button type="button" class="h-pill" data-hfilter="saved" aria-pressed="false">Saved <b id="ht-saved">0</b></button>
+          <button type="button" class="h-pill" data-hfilter="used" aria-pressed="false">Used <b id="ht-used">0</b></button>
+          <button type="button" class="h-pill" data-hfilter="unused" aria-pressed="false">Not used <b id="ht-unused">0</b></button>
+          <button type="button" class="h-pill" data-hfilter="online" aria-pressed="false">Online <b id="ht-online">0</b></button>
+        </div>
+
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </section>
+
+    <!-- PAGE 4: DEVELOPER API HUB -->
+    <section id="apiAccess" class="page">
+      <div class="card api-console-card">
+        <div class="card-head-inline" style="margin-bottom:10px">
+          <div>
+            <h3>Interactive API console</h3>
+            <p class="section-meta">Test live Mini App endpoints directly with latency feedback</p>
+          </div>
+          <span class="status online" id="consoleKeyStatus">API Ready</span>
+        </div>
+
+        <div class="terminal-shell">
+          <div class="terminal-chrome">
+            <div class="terminal-chrome-left">
+              <div class="term-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+              <span class="term-endpoint">/api/numbers/*</span>
+            </div>
+            <div class="terminal-chrome-right">
+              <span id="consoleLatency" class="term-latency">Ready</span>
+              <button type="button" id="copyConsoleBtn" class="copy-chip" onclick="copyConsoleOutput()">Copy log</button>
+            </div>
+          </div>
+          <div class="console-output" id="apiConsoleOutput">
+            <div class="console-line system">AnneBella TempSMS Developer Console. Type "help", "overview", "status", "claim [carrier]", "sms", "history", or "clear".</div>
+          </div>
+          <form id="consoleCmdForm" class="console-input-bar">
+            <span class="console-prompt">›</span>
+            <input id="consoleCmdInput" type="text" placeholder="Type command (e.g. overview, claim jio, history)" autocomplete="off"/>
+            <button type="submit" class="primary">Run</button>
+          </form>
+        </div>
+
+        <div class="console-quick">
+          <button type="button" onclick="quickConsole('overview')">overview</button>
+          <button type="button" onclick="quickConsole('claim')">claim</button>
+          <button type="button" onclick="quickConsole('history')">history</button>
+          <button type="button" onclick="quickConsole('clear')">clear</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head-inline" style="margin-bottom:10px">
+          <div>
+            <h3>Code snippets</h3>
+            <p class="section-meta">Auto-configured with your live origin and account header</p>
+          </div>
+          <button type="button" id="copySnippetBtn" class="copy-chip" onclick="copyCurrentSnippet()">Copy code</button>
+        </div>
+        <div class="terminal-shell">
+          <div class="terminal-chrome">
+            <div class="snippet-tabs" id="snippetTabs">
+              <button type="button" class="lang-pill active" data-lang="curl">cURL</button>
+              <button type="button" class="lang-pill" data-lang="js">JavaScript</button>
+              <button type="button" class="lang-pill" data-lang="py">Python</button>
+              <button type="button" class="lang-pill" data-lang="go">Go</button>
+            </div>
+          </div>
+          <pre id="snippetCode" class="snippet-box"></pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head-inline" style="margin-bottom:10px">
+          <div>
+            <h3>Endpoint reference</h3>
+            <p class="section-meta">9 live Mini App REST routes — tap Run to test in console</p>
+          </div>
+        </div>
+        <div class="endpoint-grid" id="endpointMatrix"></div>
+      </div>
+    </section>
+
+    <!-- PAGE 5: OBSIDIAN PASS PROFILE & ACCOUNT SUITE -->
+    <section id="profile" class="page">
+      <div class="profile-shell">
+        <div class="card profile-hero membership-pass">
+          <div class="pass-top">
+            <span class="pass-brand">ANNEBELLA · OBSIDIAN PASS</span>
+            <span class="badge" id="profExpiryBadge">30 Days</span>
+          </div>
+          <div class="pass-body">
+            <div class="profile-avatar" id="profAvatar">A</div>
+            <div style="min-width:0;flex:1">
+              <p class="section-meta">Active subscriber</p>
+              <h2 id="profName">Telegram User</h2>
+              <div class="pass-meta-line">
+                <small id="profUser" class="muted">@username</small>
+                <button type="button" id="copyTgIdBtn" class="copy-chip" onclick="copyTgId()">Copy ID</button>
+              </div>
+            </div>
+          </div>
+          <div class="pass-progress-wrap">
+            <div class="pass-progress-head"><span>License validity</span><b id="profDaysLeftLabel">30 days left</b></div>
+            <div class="profile-progress"><i style="width:100%" id="profProgressBar"></i></div>
+          </div>
+        </div>
+
+        <div class="capabilities-grid" id="profCapabilities">
+          <div class="cap-tile active"><span>Get Numbers</span><b>Unlocked</b></div>
+          <div class="cap-tile active"><span>Web Panel</span><b>Unlocked</b></div>
+          <div class="cap-tile active"><span>Send SMS</span><b>Unlocked</b></div>
+        </div>
+
+        <div class="profile-time-grid">
+          <div><span>SMS Credits</span><b id="profCreditsVal">--</b></div>
+          <div><span>History Used</span><b id="profHistoryUsedVal">--</b></div>
+          <div><span>Saved Numbers</span><b id="profSavedVal">--</b></div>
+          <div><span>Referrals</span><b id="profReferralsVal">--</b></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-inline" style="margin-bottom:10px">
+            <div>
+              <h3>Referral &amp; invite hub</h3>
+              <p class="section-meta">Share your invite link with friends on Telegram</p>
+            </div>
+            <span class="badge" id="profExpiresDate">--</span>
+          </div>
+          <div class="ref-box">
+            <div class="ref-code-row">
+              <div>
+                <p class="section-meta">Your referral code</p>
+                <b id="profRefCode">ABPAPA</b>
+              </div>
+              <div class="button-row">
+                <button type="button" id="copyRefBtn" class="secondary small-button" onclick="copyReferralLink()">Copy link</button>
+                <button type="button" id="shareRefBtn" class="primary small-button" onclick="shareReferralLink()">Share</button>
+              </div>
+            </div>
+            <div id="profRefLink" class="ref-link-text">https://t.me/TempSmsAi?start=ABPAPA</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-inline" style="margin-bottom:10px">
+            <div>
+              <h3>Active reward tasks</h3>
+              <p class="section-meta">Complete official tasks to earn bonus credits</p>
+            </div>
+            <button type="button" class="copy-chip" onclick="loadProfileTasks()">Refresh</button>
+          </div>
+          <div id="profTasksList" class="tasks-list"><div class="empty-inline">Loading active tasks…</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-inline" style="margin-bottom:10px">
+            <h3>Quick account actions</h3>
+          </div>
+          <div class="button-row profile-actions">
+            <button type="button" class="primary" onclick="openBot('buy_credit')">Buy Credits</button>
+            <button type="button" class="secondary" onclick="openBot('web_panel')">Open Web Panel</button>
+            <button type="button" class="secondary" onclick="openBot('support')">Telegram Support</button>
+            <button type="button" class="secondary" onclick="testAudio()">Test Alert Tone</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- DESKTOP CTRL+K QUICK JUMP -->
+<div id="miniCmdk" class="cmdk-overlay" aria-hidden="true">
+  <div class="cmdk-modal" role="dialog" aria-modal="true" aria-label="Quick navigation palette">
+    <div class="cmdk-head">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      <input id="miniCmdkInput" type="text" placeholder="Jump to section or action…" autocomplete="off" aria-label="Search quick actions"/>
+      <span class="cmdk-esc">Esc</span>
+    </div>
+    <div id="miniCmdkList" role="listbox"></div>
+  </div>
+</div>
+
+<!-- FIXED BOTTOM NAVIGATION DOCK -->
+<nav class="mini-bottom-nav" aria-label="Primary navigation">
+  <button class="mini-nav-btn" data-page="home" onclick="setPage('home')">
+    <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+    <span>Home</span>
+  </button>
+  <button class="mini-nav-btn active" data-page="numbers" onclick="setPage('numbers')">
+    <i id="navNumbersDot" class="nav-live-dot hidden" aria-hidden="true"></i>
+    <svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01M8 6h8"/></svg>
+    <span>Numbers</span>
+  </button>
+  <button class="mini-nav-btn" data-page="history" onclick="setPage('history')">
+    <span id="navHistoryBadge" class="nav-badge hidden">0</span>
+    <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 3v6h6M12 7v5l3 2"/></svg>
+    <span>History</span>
+  </button>
+  <button class="mini-nav-btn" data-page="apiAccess" onclick="setPage('apiAccess')">
+    <svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-3 3 3 3m-6 0 3 3"/></svg>
+    <span>API</span>
+  </button>
+  <button class="mini-nav-btn" data-page="profile" onclick="setPage('profile')">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+    <span>Profile</span>
+  </button>
+</nav>
+
+<script type="module">
+import {
+  applicationLabel,
+  filterAlertMessages,
+  matchesAppOtpAlert,
+  normalizeAppFilter,
+} from "/app-alerts.js";
+import { mergeSmsBatches, smsMessageIdentity } from "/sms-batch.js";
+
+const tg = window.Telegram?.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+  if (tg.setHeaderColor) tg.setHeaderColor('#06080E');
+  if (tg.setBackgroundColor) tg.setBackgroundColor('#06080E');
+  const syncTgViewport = () => {
+    const h = tg.viewportStableHeight || tg.viewportHeight;
+    if (h) document.documentElement.style.setProperty('--tg-viewport-stable-height', Math.round(h) + 'px');
+  };
+  syncTgViewport();
+  if (tg.onEvent) tg.onEvent('viewportChanged', syncTgViewport);
+}
+
+const BOT_NAME = 'TempSmsAi';
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+const savedWindow = Number(localStorage.getItem('miniappOtpWindowMinutes') || 120);
+const validWindow = [30, 60, 120, 360].includes(savedWindow) ? savedWindow : 120;
+
+const state = {
+  page: 'numbers',
+  current: null,
+  activeNumbers: [],
+  assignedNumbers: [],
+  lastRevealedNumberKey: '',
+  messages: [],
+  history: [],
+  historyFilterMode: 'all',
+  historySortMode: 'newest',
+  overview: null,
+  detailsVisible: false,
+  numberScanActive: false,
+  customScanActive: false,
+  smsRefreshing: false,
+  smsPollPaused: false,
+  smsOtpOnly: false,
+  smsSelectedPhone: 'all',
+  smsBaselineReady: false,
+  smsSeenKeys: new Set(),
+  otpVerifyEnabled: localStorage.getItem('miniappOtpVerifyEnabled') !== 'false',
+  otpWindowMinutes: validWindow,
+  otpAppFilter: normalizeAppFilter(localStorage.getItem('miniappOtpAppFilter') || 'all'),
+  otpAppCustom: localStorage.getItem('miniappOtpAppCustom') || '',
+  soundNotificationsEnabled: localStorage.getItem('miniappSoundEnabled') !== 'false',
+  vibrationNotificationsEnabled: localStorage.getItem('miniappVibrationEnabled') !== 'false',
+  snippetLang: 'curl',
+  user: null,
+};
+
+function windowLabel(mins) {
+  if (mins === 30) return '30 min';
+  if (mins === 60) return '1 hour';
+  if (mins === 360) return '6 hours';
+  return '2 hours';
+}
+
+function windowShort(mins) {
+  if (mins === 30) return '30m';
+  if (mins === 60) return '1h';
+  if (mins === 360) return '6h';
+  return '2h';
+}
+
+function apiHeaders(extra = {}) {
+  const uid = String(state.user?.telegramId || 'default');
+  return { 'x-miniapp-user': uid, ...extra };
+}
+
+async function apiJson(url, options = {}) {
+  const headers = apiHeaders({
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(options.headers || {}),
+  });
+  const res = await fetch(url, { ...options, headers });
+  const data = await res.json().catch(() => ({ error: 'HTTP ' + res.status }));
+  if (!res.ok) {
+    const err = new Error(data.error || ('HTTP ' + res.status));
+    err.status = res.status;
+    err.details = data;
+    throw err;
+  }
+  return data;
+}
+
+const audio = new Audio('/doraemon-message.mp3');
+audio.preload = 'auto';
+function unlockAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) { const ctx = new AC(); if (ctx.state === 'suspended') ctx.resume(); }
+  } catch {}
+}
+window.addEventListener('click', unlockAudio, { once: true });
+window.addEventListener('touchstart', unlockAudio, { once: true });
+
+function playSmsSound() {
+  if (!state.soundNotificationsEnabled) return;
+  try { audio.currentTime = 0; const p = audio.play(); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch {}
+}
+function vibrateSms() {
+  if (!state.vibrationNotificationsEnabled) return;
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch {}
+}
+function testAudio() {
+  try { audio.currentTime = 0; const p = audio.play(); if (p && typeof p.catch === 'function') p.catch(() => {}); if (navigator.vibrate) navigator.vibrate([160, 80, 160]); } catch {}
+  toast('Doraemon alert tone played');
+}
+
+function esc(str) {
+  const d = document.createElement('div');
+  d.textContent = String(str ?? '');
+  return d.innerHTML;
+}
+
+function toast(message, ok = true) {
+  const el = $('#toast');
+  if (!el) return;
+  el.textContent = message;
+  el.className = 'toast show ' + (ok ? 'ok' : 'bad');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => { el.className = 'toast'; }, 2800);
+}
+
+function flashCopyBtn(btn, original = 'Copy') {
+  if (!btn) return;
+  btn.textContent = 'Copied ✓';
+  setTimeout(() => { if (btn) btn.textContent = original; }, 1400);
+}
+
+function openBot(cmd) {
+  const url = 'https://t.me/' + BOT_NAME + '?start=' + encodeURIComponent(cmd);
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(url);
+  else window.open(url, '_blank');
+}
+
+function syncNavIndicators() {
+  const dot = $('#navNumbersDot');
+  if (dot) dot.classList.toggle('hidden', state.activeNumbers.length === 0);
+  const badge = $('#navHistoryBadge');
+  const count = state.history.length || Number(state.overview?.historySummary?.total || 0);
+  if (badge) {
+    badge.textContent = count > 99 ? '99+' : String(count);
+    badge.classList.toggle('hidden', count === 0);
+  }
+}
+
+function renderNotificationControls() {
+  const soundToggle = $('#smsSoundNotifications');
+  const vibToggle = $('#smsVibrationNotifications');
+  if (soundToggle) soundToggle.checked = state.soundNotificationsEnabled;
+  if (vibToggle) vibToggle.checked = state.vibrationNotificationsEnabled;
+  const sc = $('#smsSoundState'), vc = $('#smsVibrationState');
+  if (sc) { sc.textContent = state.soundNotificationsEnabled ? 'ON' : 'OFF'; sc.className = 'status ' + (state.soundNotificationsEnabled ? 'online' : 'offline'); }
+  if (vc) { vc.textContent = state.vibrationNotificationsEnabled ? 'ON' : 'OFF'; vc.className = 'status ' + (state.vibrationNotificationsEnabled ? 'online' : 'offline'); }
+  const appLabel = applicationLabel(state.otpAppFilter, state.otpAppCustom);
+  const detail = $('#smsNotificationDetail');
+  if (detail) {
+    const mode = state.soundNotificationsEnabled && state.vibrationNotificationsEnabled
+      ? 'Ringtone and vibration are enabled.'
+      : state.soundNotificationsEnabled ? 'Ringtone is enabled; vibration is muted.'
+        : state.vibrationNotificationsEnabled ? 'Vibration is enabled; ringtone is muted.'
+          : 'All alerts are muted.';
+    detail.textContent = appLabel ? (mode + ' Filtered to ' + appLabel + ' OTPs.') : mode;
+  }
+}
+
+function renderNumberRoomMode() {
+  const winLbl = windowLabel(state.otpWindowMinutes);
+  const winSht = windowShort(state.otpWindowMinutes);
+  const otpToggle = $('#otpVerifyToggle');
+  const otpBadge = $('#otpVerifyBadge');
+  const otpState = $('#otpVerifyState');
+  const otpDetail = $('#otpVerifyDetail');
+  const otpCard = $('#otpVerifyCard');
+  if (otpToggle) otpToggle.checked = state.otpVerifyEnabled;
+  if (otpState) { otpState.textContent = state.otpVerifyEnabled ? 'ON' : 'OFF'; otpState.className = 'status ' + (state.otpVerifyEnabled ? 'online' : 'offline'); }
+  if (otpBadge) { otpBadge.textContent = state.otpVerifyEnabled ? winLbl : 'OFF · FAST'; otpBadge.className = 'status ' + (state.otpVerifyEnabled ? 'online' : 'offline'); }
+  if (otpCard) otpCard.classList.toggle('otp-verify-off', !state.otpVerifyEnabled);
+  if (otpDetail) {
+    otpDetail.textContent = state.otpVerifyEnabled
+      ? 'Verifies a recent OTP within ' + winLbl + ' before assigning. Turn off for instant online-only mode.'
+      : 'Fast mode active: assigns live online devices immediately without waiting for recent OTP SMS.';
+  }
+  $$('#otpWindowPills .win-pill').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.win) === state.otpWindowMinutes);
+  });
+
+  const roomPill = $('#roomOtpModeBtn');
+  if (roomPill) {
+    roomPill.textContent = state.otpVerifyEnabled ? ('OTP Verified · ' + winSht) : 'Fast Mode · OTP OFF';
+    roomPill.classList.toggle('fast', !state.otpVerifyEnabled);
+  }
+
+  const eyebrow = $('#numberRoomEyebrow');
+  if (eyebrow) {
+    eyebrow.textContent = state.otpVerifyEnabled
+      ? ('Online · ' + winLbl + ' OTP verified · no repeats')
+      : 'Online · fast mode (OTP verify off) · no repeats';
+  }
+  const verifyPhase = $('#numberVerifyPhase');
+  if (verifyPhase) verifyPhase.textContent = state.otpVerifyEnabled ? 'OTP verify' : 'Number lock';
+
+  const appFilterSelect = $('#otpAppFilter');
+  const customInput = $('#otpAppCustom');
+  if (appFilterSelect) appFilterSelect.value = state.otpAppFilter;
+  if (customInput) {
+    customInput.value = state.otpAppCustom;
+    customInput.classList.toggle('hidden', state.otpAppFilter !== 'custom');
+  }
+
+  const smsEyebrow = $('#smsInboxEyebrow');
+  if (smsEyebrow) {
+    const appLabel = applicationLabel(state.otpAppFilter, state.otpAppCustom);
+    const batchText = state.activeNumbers.length > 1 ? (' · merged ' + state.activeNumbers.length + ' numbers') : '';
+    smsEyebrow.textContent = appLabel
+      ? ('Live 2s refresh' + batchText + ' · ' + appLabel + ' OTP alerts only')
+      : ('Live 2s refresh' + batchText + ' · all SMS alerts');
+  }
+}
+
+function toggleOtpModeQuick() {
+  state.otpVerifyEnabled = !state.otpVerifyEnabled;
+  localStorage.setItem('miniappOtpVerifyEnabled', String(state.otpVerifyEnabled));
+  renderNumberRoomMode();
+  toast(state.otpVerifyEnabled ? ('OTP check ON (' + windowLabel(state.otpWindowMinutes) + ')') : 'Fast mode ON (OTP check OFF)');
+}
+
+function setPage(pageId) {
+  if (pageId !== 'numbers') {
+    state.numberScanActive = false;
+    state.customScanActive = false;
+  }
+  state.page = pageId;
+  $$('.page').forEach((el) => el.classList.remove('active'));
+  $$('.mini-nav-btn').forEach((btn) => { btn.classList.remove('active'); btn.removeAttribute('aria-current'); });
+  const p = $('#' + pageId);
+  if (p) p.classList.add('active');
+  const b = document.querySelector('.mini-nav-btn[data-page="' + pageId + '"]');
+  if (b) { b.classList.add('active'); b.setAttribute('aria-current', 'page'); }
+
+  if (pageId === 'home') { loadHomeOverview(false); renderNotificationControls(); renderNumberRoomMode(); }
+  if (pageId === 'numbers') { loadNumbers(); if (!state.overview) loadHomeOverview(false); }
+  if (pageId === 'history') loadHistory();
+  if (pageId === 'apiAccess') { renderSnippet(); renderEndpointMatrix(); }
+  if (pageId === 'profile') { renderProfile(); loadProfileTasks(); }
+  window.scrollTo(0, 0);
+}
+
+// ─── Lock Screen & Session ──────────────────────────────────────────────────
+function showLockScreen(message, credits) {
+  const lock = $('#lock-screen');
+  if (lock) lock.style.display = 'flex';
+  const msgEl = $('#lock-message');
+  if (msgEl && message) msgEl.innerHTML = message;
+  const credEl = $('#lock-user-credits');
+  if (credEl && typeof credits !== 'undefined') credEl.textContent = String(credits);
+}
+function hideLockScreen() {
+  const lock = $('#lock-screen');
+  if (lock) lock.style.display = 'none';
+}
+
+function promptAdminKey() {
+  const p = prompt('Enter Admin Password / Preview Key:');
+  if (p && (p.trim() === 'Papa' || p.trim() === 'preview')) {
+    hideLockScreen();
+    state.user = {
+      firstName: 'Admin Preview',
+      username: 'PapaAdmin',
+      telegramId: '8210676512',
+      referralCode: 'ABPAPA',
+      smsCredits: 1000,
+      referralCount: 15,
+      canGetNumber: true,
+      canOpenWebPanel: true,
+      sendSmsUnlocked: true,
+      licenseExpiresAt: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString(),
+    };
+    renderProfile();
+    loadHomeOverview(false);
+    loadNumbers();
+    loadProfileTasks();
+    renderSnippet();
+    toast('Preview access granted');
+  }
+}
+
+async function loadSession() {
+  const initData = tg?.initData || '';
+  const urlParams = new URLSearchParams(window.location.search);
+  const urlLicense = urlParams.get('license');
+  if (urlLicense) localStorage.setItem('annebella-mini-license', urlLicense);
+  const license = urlLicense || localStorage.getItem('annebella-mini-license') || '';
+
+  if (!initData) {
+    if (urlParams.get('admin') === 'Papa' || urlParams.get('preview') === '1') {
+      hideLockScreen();
+      state.user = {
+        firstName: 'Preview Mode',
+        username: 'PapaAdmin',
+        telegramId: '8210676512',
+        referralCode: 'ABPAPA',
+        smsCredits: 1000,
+        referralCount: 10,
+        canGetNumber: true,
+        canOpenWebPanel: true,
+        sendSmsUnlocked: true,
+        licenseExpiresAt: new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString(),
+      };
+      renderProfile();
+      loadHomeOverview(false);
+      loadNumbers();
+      loadProfileTasks();
+      renderSnippet();
+      return;
+    }
+    showLockScreen('Open this mini app inside Telegram bot @' + BOT_NAME + '<br/>To unlock it you need a valid license from bot.', 0);
+    return;
+  }
+
+  if (!license) {
+    showLockScreen('Locked now. To unlock it you need more credits.<br/>Open Web Panel from bot dashboard to generate a 1 month license.', 0);
+    return;
+  }
+
+  try {
+    const res = await fetch('/miniapp/api/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ initData, license }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Verification failed');
+    state.user = d;
+    hideLockScreen();
+    renderProfile();
+    loadHomeOverview(false);
+    loadNumbers();
+    loadProfileTasks();
+    renderSnippet();
+  } catch (err) {
+    showLockScreen(esc(err.message || 'Locked now. To unlock it you need more credits.'), 0);
+  }
+}
+
+// ─── Home Overview (Fast Cached /api/miniapp/overview) ───────────────────────
+async function loadHomeOverview(manual = false) {
+  try {
+    const d = await apiJson('/api/miniapp/overview', { cache: 'no-store' });
+    state.overview = d;
+    const total = Number(d.totalDevices || 0);
+    const online = Number(d.onlineDevices || 0);
+    const offline = Number(d.offlineDevices || 0);
+    const pct = Number(d.healthPct || 0);
+    const waiting = d.ready === false && total === 0;
+
+    $('#h-total').textContent = waiting ? '…' : String(total);
+    $('#h-online').textContent = waiting ? '…' : String(online);
+    $('#h-offline').textContent = waiting ? '…' : String(offline);
+    const ob = $('#h-online-bar');
+    if (ob) ob.style.width = (waiting ? 0 : pct) + '%';
+
+    const ring = $('#homeHealthRing');
+    const ringPct = $('#homeHealthPct');
+    if (ring) {
+      const circ = 2 * Math.PI * 38;
+      ring.setAttribute('stroke-dasharray', ((pct / 100) * circ).toFixed(2) + ' ' + circ.toFixed(2));
+    }
+    if (ringPct) ringPct.textContent = waiting ? '--%' : (pct + '%');
+
+    const headStatus = $('#head-status-label');
+    const headSub = $('#head-status-sub');
+    if (headStatus) headStatus.textContent = waiting ? 'SYNC' : ('ONLINE · ' + online);
+    if (headSub) headSub.textContent = (d.activePanels || 0) + ' active panels';
+
+    const syncChip = $('#homeSyncTime');
+    if (syncChip) syncChip.textContent = d.updatedAt ? ('Synced ' + new Date(d.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : (d.refreshing ? 'Refreshing…' : 'Ready');
+    const meshSub = $('#homeMeshSub');
+    if (meshSub) meshSub.textContent = 'Connected to ' + (d.totalPanels || 0) + ' panel' + ((d.totalPanels || 0) === 1 ? '' : 's') + ' · ' + (d.activePanels || 0) + ' online';
+
+    // Update quick carrier pills counts
+    const qcAll = $('#qc-all');
+    if (qcAll) qcAll.textContent = waiting ? '--' : String(online);
+    const carriers = Array.isArray(d.carriers) ? d.carriers : [];
+    for (const c of carriers) {
+      const el = $('#qc-' + c.key);
+      if (el) el.textContent = waiting ? '--' : String(c.online || 0);
+    }
+
+    // Home Carrier Bars
+    const cBox = $('#homeCarrierBars');
+    if (cBox) {
+      const maxC = Math.max(1, ...carriers.map((c) => Number(c.online || 0)));
+      cBox.innerHTML = carriers.length ? carriers.map((c) => {
+        const w = Math.round(((c.online || 0) / maxC) * 100);
+        return '<button type="button" class="carrier-bar-btn" data-jump-carrier="' + esc(c.key) + '">' +
+          '<div class="bar-head"><span class="bar-name">' + esc(c.label) + '</span><span class="bar-val"><b>' + c.online + '</b> / ' + c.total + ' online</span></div>' +
+          '<div class="bar-track"><i class="bar-fill-on" style="width:' + w + '%"></i></div>' +
+        '</button>';
+      }).join('') : '<div class="empty-inline">Waiting for carrier scan…</div>';
+    }
+
+    // Home Panel Bars
+    const pBox = $('#homePanelBars');
+    if (pBox) {
+      const panels = Array.isArray(d.panels) ? d.panels.slice(0, 6) : [];
+      const maxP = Math.max(1, ...panels.map((p) => Number(p.total || 0)));
+      pBox.innerHTML = panels.length ? panels.map((p) => {
+        const onW = (((p.online || 0) / maxP) * 100).toFixed(1);
+        const offW = (((p.offline || 0) / maxP) * 100).toFixed(1);
+        return '<div class="bar-row-static">' +
+          '<div class="bar-head"><span class="bar-name">' + esc(p.panelName) + '</span><span class="bar-val"><b>' + p.online + '</b> / ' + p.total + '</span></div>' +
+          '<div class="bar-track"><i class="bar-fill-on" style="width:' + onW + '%"></i><i class="bar-fill-off" style="width:' + offW + '%"></i></div>' +
+        '</div>';
+      }).join('') : '<div class="empty-inline">No connected panels detected yet.</div>';
+    }
+
+    // Empty Pool summary inside Numbers tab
+    const emptySum = $('#emptyPoolSummary');
+    if (emptySum) {
+      emptySum.textContent = waiting
+        ? 'Warming up Firebase device pool…'
+        : (online + ' live online devices ready across ' + (d.totalPanels || 0) + ' panels (' + pct + '% fleet health)');
+    }
+
+    // Recent History on Home
+    const rBox = $('#homeRecentList');
+    const recent = Array.isArray(d.recentHistory) ? d.recentHistory : [];
+    if (rBox) {
+      rBox.innerHTML = recent.length ? recent.map((r) => {
+        const statusCls = r.live_status === 'online' ? 'online' : (r.live_status === 'offline' ? 'offline' : '');
+        const statusLbl = r.live_status === 'online' ? 'Online' : (r.live_status === 'offline' ? 'Offline' : (r.usage_status === 'used' ? 'Used ✓' : 'Recent'));
+        return '<div class="recent-item"><div><b>' + esc(r.phone_number || 'Not detected') + '</b><small>' + esc(r.panel_name) + ' · ' + esc(r.device_name || r.device_id) + '</small></div>' +
+          '<div style="display:flex;align-items:center;gap:6px"><span class="status ' + statusCls + '">' + statusLbl + '</span>' +
+          (r.phone_number ? '<button type="button" class="copy-chip" data-copy-text="' + esc(r.phone_number) + '">Copy</button>' : '') +
+          '</div></div>';
+      }).join('') : '<div class="empty-inline">No numbers claimed yet. Tap Claim Live Number to start.</div>';
+    }
+
+    // Profile history telemetry sync
+    if (d.historySummary) {
+      const hu = $('#profHistoryUsedVal'), ps = $('#profSavedVal');
+      if (hu) hu.textContent = String(d.historySummary.used ?? 0);
+      if (ps) ps.textContent = String(d.historySummary.saved ?? 0);
+    }
+    syncNavIndicators();
+    if (manual) toast('Overview synced · ' + online + ' online');
+  } catch {
+    if (manual) toast('Overview refresh failed', false);
+  }
+}
+
+// ─── Numbers Page ────────────────────────────────────────────────────────────
+async function loadNumbers() {
+  try {
+    const d = await apiJson('/api/numbers/stats', { cache: 'no-store' });
+    const waiting = d.ready === false && Number(d.total || 0) === 0;
+    const totalN = Number(d.total || 0), onlineN = Number(d.online || 0);
+    const pct = totalN > 0 ? Math.round((onlineN / totalN) * 100) : 0;
+    $('#numberStats').innerHTML = [
+      ['Total', waiting ? '…' : d.total, ''],
+      ['Online', waiting ? '…' : d.online, 'green', pct],
+      ['Offline', waiting ? '…' : d.offline, 'red'],
+      ['Active', state.activeNumbers.length || d.active || 0, 'sky'],
+      ['Saved', d.saved || 0, 'amber'],
+    ].map(([label, val, color, barPct]) => {
+      const bar = typeof barPct === 'number' && !waiting
+        ? '<div class="stat-micro-bar"><i style="width:' + barPct + '%"></i></div>'
+        : '';
+      return '<div class="stat ' + (color || '') + '"><span>' + esc(label) + '</span><strong>' + esc(val ?? '--') + '</strong>' + bar + '</div>';
+    }).join('');
+    $('#h-total').textContent = waiting ? '…' : String(d.total ?? 0);
+    $('#h-online').textContent = waiting ? '…' : String(d.online ?? 0);
+    $('#h-offline').textContent = waiting ? '…' : String(d.offline ?? 0);
+    const headStatus = $('#head-status-label');
+    if (headStatus && !waiting) headStatus.textContent = 'ONLINE · ' + onlineN;
+    syncNavIndicators();
+  } catch {
+    $('#numberStats').innerHTML = '<div class="stat"><span>Total</span><strong>--</strong></div><div class="stat green"><span>Online</span><strong>--</strong></div><div class="stat red"><span>Offline</span><strong>--</strong></div><div class="stat sky"><span>Active</span><strong>0</strong></div><div class="stat amber"><span>Saved</span><strong>0</strong></div>';
+  }
+}
+
+function syncCarrierPills(val) {
+  const mapped = val === 'idea' ? 'vi' : val;
+  $$('#carrierQuickPills .rail-pill').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.qcarrier === mapped);
+  });
+}
+
+function quickBatchFromHome(count) {
+  const sel = $('#customNumberCount');
+  if (sel) sel.value = String(count);
+  updateCustomNumbersButtonLabel();
+  setPage('numbers');
+  getCustomNumbers();
+}
+function triggerPresetSingle() { getNumber(); }
+function triggerPresetBatch(count) {
+  const sel = $('#customNumberCount');
+  if (sel) sel.value = String(count);
+  updateCustomNumbersButtonLabel();
+  getCustomNumbers();
+}
+
+function startNumberRollAnimation(targetNode) {
+  if (!targetNode) return () => {};
+  const prefixes = ['98', '97', '96', '95', '93', '91', '90', '88', '87', '81', '79', '70', '63'];
+  const timer = setInterval(() => {
+    const p = prefixes[Math.floor(Math.random() * prefixes.length)];
+    targetNode.textContent = '+91 ' + p + String(Math.floor(100 + Math.random() * 900)) + ' ' + String(Math.floor(10000 + Math.random() * 90000));
+  }, 65);
+  return (finalPhone = '') => { clearInterval(timer); if (finalPhone) targetNode.textContent = finalPhone; };
+}
+
+function resetSmsTracking() {
+  state.messages = [];
+  state.smsSeenKeys = new Set();
+  state.smsBaselineReady = false;
+  state.smsSelectedPhone = 'all';
+}
+
+function updateCustomNumbersButtonLabel() {
+  const button = $('#getCustomNumbers');
+  const countSelect = $('#customNumberCount');
+  if (!button || !countSelect || state.customScanActive) return;
+  const count = Math.max(1, Math.min(10, Number.parseInt(countSelect.value || '5', 10) || 5));
+  button.textContent = 'Get ' + count + ' number' + (count === 1 ? '' : 's');
+}
+
+function renderMultiNumbers(animate3d = false) {
+  const list = $('#multiNumbers');
+  if (!list) return;
+  if (state.activeNumbers.length <= 1) {
+    list.classList.add('hidden');
+    list.innerHTML = '';
+    return;
+  }
+  const focusedKey = state.current
+    ? (state.current.panelId || state.current.panel_id) + ':' + (state.current.deviceId || state.current.device_id) + ':' + (state.current.phoneNumber || state.current.phone_number)
+    : '';
+  list.classList.remove('hidden');
+  list.innerHTML = state.activeNumbers.map((item, index) => {
+    const itemKey = (item.panelId || item.panel_id) + ':' + (item.deviceId || item.device_id) + ':' + (item.phoneNumber || item.phone_number);
+    const focused = itemKey === focusedKey;
+    const status = item.usageStatus || item.usage_status || 'new';
+    const phone = item.phoneNumber || item.phone_number || 'Not detected';
+    const carrier = item.selectedCarrier || item.provider || '';
+    const delayStyle = animate3d ? ' style="animation-delay:' + Math.min(index * 45, 250) + 'ms"' : '';
+    return '<article class="multi-number-card ' + (focused ? 'focused' : '') + ' ' + (animate3d ? 'reveal-3d' : '') + '"' + delayStyle + '>' +
+      '<div class="multi-number-top"><span class="multi-number-index">#' + (index + 1) + '</span><span class="status ' + (item.online === false ? 'offline' : 'online') + '">' + (item.online === false ? 'Offline' : 'Online') + '</span></div>' +
+      '<div class="multi-number-value"><strong>' + esc(phone) + '</strong><button type="button" class="copy-number" data-copy-multi="' + index + '">Copy</button></div>' +
+      '<div class="multi-number-meta"><span>' + esc(item.panelName || item.panel_name) + '</span><span>' + esc(item.deviceName || item.device_name || item.deviceId || item.device_id) + '</span>' + (carrier ? '<span>' + esc(carrier) + '</span>' : '') + '</div>' +
+      '<div class="multi-number-actions">' +
+      '<div class="usage-circles">' +
+      '<button type="button" class="' + (status === 'used' ? 'selected' : '') + '" data-multi-usage="used" data-multi-index="' + index + '" title="Used">✓</button>' +
+      '<button type="button" class="' + (status === 'unused' ? 'selected' : '') + '" data-multi-usage="unused" data-multi-index="' + index + '" title="Received but not used">×</button>' +
+      '<button type="button" class="' + (status === 'new' ? 'selected' : '') + '" data-multi-usage="new" data-multi-index="' + index + '" title="Clear status">○</button>' +
+      '</div>' +
+      '<div class="button-row">' +
+      '<button type="button" class="secondary multi-number-mini-btn" data-multi-save="' + index + '" ' + (item.isSaved ? 'disabled' : '') + '>' + (item.isSaved ? 'Saved' : 'Save') + '</button>' +
+      '<button type="button" class="secondary multi-number-mini-btn" data-focus-multi="' + index + '">' + (focused ? 'Selected' : 'Details') + '</button>' +
+      '</div></div></article>';
+  }).join('');
+}
+
+function renderEmptyPoolCard() {
+  const online = Number(state.overview?.onlineDevices || 0);
+  const panels = Number(state.overview?.totalPanels || 0);
+  const pct = Number(state.overview?.healthPct || 0);
+  const sum = online > 0
+    ? (online + ' live online devices ready across ' + panels + ' panels (' + pct + '% fleet health)')
+    : 'Select a carrier or tap a quick preset below to claim a live number.';
+  return '<strong>Ready to assign a live number</strong>' +
+    '<small id="emptyPoolSummary">' + esc(sum) + '</small>' +
+    '<div class="empty-presets">' +
+      '<button type="button" class="primary" onclick="triggerPresetSingle()">Get 1 Live</button>' +
+      '<button type="button" class="secondary" onclick="triggerPresetBatch(3)">Get 3 Batch</button>' +
+      '<button type="button" class="secondary" onclick="triggerPresetBatch(5)">Get 5 Batch</button>' +
+    '</div>';
+}
+
+function renderCurrent() {
+  syncNavIndicators();
+  const isMulti = state.activeNumbers.length > 1;
+  if (isMulti && !state.current) state.current = state.activeNumbers[0];
+  const d = state.current;
+  const box = $('#currentNumber');
+  const details = $('#deviceDetails');
+
+  if (!d && !isMulti) {
+    box.className = 'number-empty';
+    box.innerHTML = renderEmptyPoolCard();
+    state.lastRevealedNumberKey = '';
+    renderMultiNumbers(false);
+    details.classList.add('hidden');
+    $('#numberActions').classList.add('hidden');
+    $('#numberUsage').classList.add('hidden');
+    $('#sendForm').classList.add('hidden');
+    $('#forwardForm').classList.add('hidden');
+    renderNumberRoomMode();
+    renderSmsNumberChips();
+    return;
+  }
+
+  const revealKey = isMulti
+    ? 'multi:' + state.activeNumbers.map((n) => n.phoneNumber || n.phone_number).join(',')
+    : 'single:' + (d.panelId || d.panel_id) + ':' + (d.deviceId || d.device_id) + ':' + (d.phoneNumber || d.phone_number);
+  const isFreshReveal = Boolean(revealKey && revealKey !== state.lastRevealedNumberKey);
+  state.lastRevealedNumberKey = revealKey;
+  box.className = 'current-number' + (isFreshReveal ? ' reveal-3d' : '');
+
+  if (isMulti) {
+    box.innerHTML = '<div class="multi-number-summary"><div><span>Active batch · Merged live SMS</span><h4>' + state.activeNumbers.length + ' numbers live together</h4></div><div class="button-row"><button type="button" class="copy-number" data-copy-all-numbers>Copy all (' + state.activeNumbers.length + ')</button><button type="button" class="danger multi-number-mini-btn" data-clear-multi-numbers>Clear</button></div></div>';
+  } else {
+    const battery = d.battery === null || d.battery === undefined || d.battery === '' ? '—' : (String(d.battery).replace(/%$/, '') + '%');
+    const connectionLabel = d.online === false ? (d.fromHistory ? 'Historical' : 'Offline') : 'Online';
+    box.innerHTML = '<div><span>Active phone number</span><div class="number-value-row"><strong>' + esc(d.phoneNumber || d.phone_number || 'Not detected') + '</strong><button type="button" class="copy-number" data-copy-current-number>Copy</button></div></div>' +
+      '<div class="number-meta"><span class="status ' + (d.online === false ? 'offline' : 'online') + '">' + connectionLabel + '</span><span>' + esc(d.panelName || d.panel_name) + '</span><span>' + esc(d.deviceName || d.device_name || d.deviceId || d.device_id) + '</span><span>' + esc(battery) + ' battery</span>' + (d.selectedCarrier ? '<span>' + esc(d.selectedCarrier) + '</span>' : '') + '</div>';
+  }
+
+  renderMultiNumbers(isFreshReveal);
+  renderSmsNumberChips();
+
+  const battery = d.battery === null || d.battery === undefined || d.battery === '' ? '—' : (String(d.battery).replace(/%$/, '') + '%');
+  const detailRows = [
+    ['Device', d.deviceName || d.device_name || d.deviceId || d.device_id],
+    ['Manufacturer', d.manufacturer],
+    ['Android', d.androidVersion ? ('v' + String(d.androidVersion).replace(/^v/i, '')) : ''],
+    ['Battery', battery],
+    ['Network', d.provider || d.selectedCarrier],
+    ['Network type', d.networkType],
+    ['Last seen', d.lastSeen ? new Date(d.lastSeen).toLocaleString() : ''],
+    ['Latest SMS', d.latestSmsAt ? new Date(d.latestSmsAt).toLocaleString() : ''],
+  ].filter(([, value]) => value && value !== '—');
+  const sims = Array.isArray(d.sims) ? d.sims : [];
+  details.innerHTML = '<div class="device-detail-head"><div><span>Live device profile</span><b>' + esc(d.deviceName || d.deviceId || 'Connected device') + '</b></div><span class="status ' + (d.online !== false ? 'online' : 'offline') + '">' + (d.online !== false ? 'Online' : 'Offline') + '</span></div>' +
+    '<div class="device-detail-grid">' +
+    detailRows.map(([label, value]) => '<div><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>').join('') +
+    sims.map((sim, idx) => '<div><span>SIM ' + esc(sim.slot || idx + 1) + '</span><b>' + esc(sim.phoneNumber || 'Number unavailable') + (sim.carrier ? ' · ' + esc(sim.carrier) : '') + '</b></div>').join('') +
+    '</div>';
+  details.classList.toggle('hidden', !state.detailsVisible);
+  $('#toggleDeviceDetails').textContent = state.detailsVisible ? 'Hide details' : 'View details';
+  $('#numberActions').classList.remove('hidden');
+  $('#numberUsage').classList.toggle('hidden', isMulti || !d.historyId);
+  $('#saveNumber').classList.toggle('hidden', isMulti || !d.historyId);
+
+  const status = d.usageStatus || d.usage_status || 'new';
+  $$('#usageCircles [data-usage]').forEach((btn) => btn.classList.toggle('selected', btn.dataset.usage === status && status !== 'new'));
+  const repeats = Number(d.repeatCount || 0);
+  $('#repeatInfo').textContent = repeats
+    ? ('Seen ' + repeats + ' time' + (repeats === 1 ? '' : 's') + ' before. Green = previously used, red = previously skipped.')
+    : 'All blank = this number has not appeared before.';
+  const roBox = $('#repeatOutcomes');
+  if (roBox) {
+    const outcomes = Array.isArray(d.previousOutcomes) ? d.previousOutcomes : [];
+    roBox.innerHTML = outcomes.map((o) => {
+      const st = o?.usage_status || 'new';
+      const label = st === 'used' ? '✓' : st === 'unused' ? '×' : '○';
+      const title = (st === 'used' ? 'Used' : st === 'unused' ? 'Not used' : 'Unmarked') + (o?.used_at ? (' · ' + new Date(o.used_at).toLocaleDateString()) : '');
+      return '<span class="outcome-dot ' + esc(st) + '" title="' + esc(title) + '">' + label + '</span>';
+    }).join('');
+  }
+
+  if (d.selectedSimSlot !== undefined && d.selectedSimSlot !== null) {
+    [$('#simSlot'), $('#forwardSim')].forEach((sel) => {
+      if ([...sel.options].some((o) => String(o.value) === String(d.selectedSimSlot))) sel.value = String(d.selectedSimSlot);
+    });
+  }
+  $('#sendTo').value = d.phoneNumber || d.phone_number || '';
+  renderNumberRoomMode();
+}
+
+async function getNumber() {
+  if (state.customScanActive) return;
+  const button = $('#getNumber');
+  const customButton = $('#getCustomNumbers');
+  const countSelect = $('#customNumberCount');
+  const carrierSelect = $('#numberCarrier');
+  const carrier = carrierSelect.value;
+  const carrierLabel = carrierSelect.selectedOptions[0]?.textContent || 'All SIMs';
+
+  if (state.numberScanActive) {
+    state.numberScanActive = false;
+    button.disabled = true;
+    button.textContent = 'Stopping…';
+    return;
+  }
+
+  const scanner = $('#numberScan');
+  const bar = $('#numberScanBar');
+  const otpEnabled = state.otpVerifyEnabled;
+  const otpLabel = windowLabel(state.otpWindowMinutes);
+  const stages = otpEnabled
+    ? [
+      { key: 'inventory', title: 'Selecting panel pool', detail: 'Picking ' + carrierLabel + ' online numbers…', progress: 22 },
+      { key: 'panels', title: 'Checking live SIM status', detail: 'Confirming active device response…', progress: 58 },
+      { key: 'verify', title: 'Verifying recent OTP', detail: 'Checking OTPs in the last ' + otpLabel + '…', progress: 88 },
+    ]
+    : [
+      { key: 'inventory', title: 'Getting online number', detail: 'Picking unused ' + carrierLabel + ' online SIM…', progress: 35 },
+      { key: 'panels', title: 'Locking live SIM', detail: 'Confirming device is live online…', progress: 72 },
+      { key: 'verify', title: 'Assigning number', detail: 'Fast mode active (OTP check OFF)…', progress: 92 },
+    ];
+
+  let stage = 0;
+  const startedAt = Date.now();
+  let batch = 0;
+  let excludedDeviceKeys = [];
+  state.numberScanActive = true;
+  carrierSelect.disabled = true;
+  customButton.disabled = true;
+  countSelect.disabled = true;
+  scanner.className = 'number-scan active';
+  const stopDigitRoll = startNumberRollAnimation($('#numberDigitRoll'));
+
+  const showStage = () => {
+    const item = stages[Math.min(stage, stages.length - 1)];
+    scanner.dataset.stage = item.key;
+    $('#numberScanTitle').textContent = item.title;
+    $('#numberScanDetail').textContent = item.detail;
+    $('#numberScanPercent').textContent = String(item.progress).padStart(2, '0') + '%';
+    bar.style.width = item.progress + '%';
+    scanner.querySelectorAll('[data-scan-phase]').forEach((phase, index) => {
+      phase.className = index < stage ? 'done' : (index === stage ? 'current' : '');
+    });
+  };
+  showStage();
+  const stageTimer = setInterval(() => { stage = Math.min(stage + 1, stages.length - 1); showStage(); }, otpEnabled ? 550 : 220);
+
+  try {
+    button.disabled = false;
+    button.textContent = 'Stop scanning';
+    let acquired = null;
+    while (state.numberScanActive) {
+      try {
+        acquired = await apiJson('/api/numbers/random', {
+          method: 'POST',
+          body: JSON.stringify({
+            excludedDeviceKeys,
+            excludedPhoneNumbers: state.assignedNumbers,
+            carrier,
+            otpVerify: otpEnabled,
+            otpWindowMinutes: state.otpWindowMinutes,
+          }),
+        });
+        break;
+      } catch (error) {
+        if (error.status !== 404 || error.details?.stopScan) throw error;
+        batch += 1;
+        if (error.details?.resetScan || excludedDeviceKeys.length >= 300) excludedDeviceKeys = [];
+        else excludedDeviceKeys.push(...(error.details?.checkedDeviceKeys || []).filter((k) => !excludedDeviceKeys.includes(k)));
+        scanner.dataset.stage = 'verify';
+        $('#numberScanTitle').textContent = 'Trying next devices automatically';
+        $('#numberScanDetail').textContent = otpEnabled
+          ? ('Batch ' + batch + ' had no recent OTP (' + otpLabel + ') · continuing…')
+          : ('Checking next live online batch (' + batch + ') · fast mode…');
+        $('#numberScanPercent').textContent = 'AUTO ' + batch;
+        bar.style.width = '86%';
+        await new Promise((r) => setTimeout(r, otpEnabled ? 500 : 200));
+      }
+    }
+
+    if (!state.numberScanActive || !acquired) {
+      clearInterval(stageTimer);
+      stopDigitRoll('Cancelled');
+      $('#numberScanTitle').textContent = 'Number selection stopped';
+      $('#numberScanDetail').textContent = 'Press Get online number whenever you want a number.';
+      scanner.className = 'number-scan failed';
+      return;
+    }
+
+    state.current = acquired;
+    state.activeNumbers = [acquired];
+    if (acquired.repeatCycled) state.assignedNumbers = acquired.phoneNumber ? [acquired.phoneNumber] : [];
+    else if (acquired.phoneNumber && !state.assignedNumbers.includes(acquired.phoneNumber)) state.assignedNumbers.push(acquired.phoneNumber);
+    state.detailsVisible = false;
+    resetSmsTracking();
+    if (acquired.initialMessages && Array.isArray(acquired.initialMessages)) {
+      const tagged = acquired.initialMessages.map((msg) => ({ ...msg, panelId: acquired.panelId, deviceId: acquired.deviceId, phoneNumber: acquired.phoneNumber || '' }));
+      state.messages = tagged;
+      state.smsSeenKeys = new Set(tagged.map((msg) => smsMessageIdentity(msg, true)));
+      state.smsBaselineReady = true;
+    }
+    if (otpEnabled) await new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - startedAt))));
+    clearInterval(stageTimer);
+    stopDigitRoll(acquired.phoneNumber || 'Assigned');
+    bar.style.width = '100%';
+    $('#numberScanPercent').textContent = '100%';
+    $('#numberScanTitle').textContent = acquired.repeatCycled ? 'Cycle restarted · Number locked' : 'Number acquired';
+    $('#numberScanDetail').textContent = acquired.repeatCycled
+      ? 'All available online numbers were assigned — repeating from oldest.'
+      : (!otpEnabled ? 'Live online number locked immediately (OTP check OFF).' : 'Live online device with recent OTP locked.');
+    scanner.dataset.stage = 'complete';
+    scanner.className = 'number-scan success';
+    scanner.querySelectorAll('[data-scan-phase]').forEach((phase) => { phase.className = 'done'; });
+
+    renderCurrent();
+    renderSms();
+    toast(acquired.repeatCycled ? ('All ' + carrierLabel + ' numbers used · repeating from start') : (carrierLabel + ' online number assigned'));
+    void loadNumbers();
+    await loadSms();
+  } catch (error) {
+    clearInterval(stageTimer);
+    stopDigitRoll('No lock');
+    bar.style.width = '100%';
+    $('#numberScanPercent').textContent = 'ENDED';
+    $('#numberScanTitle').textContent = 'No number locked';
+    $('#numberScanDetail').textContent = error.message;
+    scanner.dataset.stage = 'failed';
+    scanner.className = 'number-scan failed';
+    toast(error.message, false);
+  } finally {
+    stopDigitRoll();
+    state.numberScanActive = false;
+    carrierSelect.disabled = false;
+    customButton.disabled = false;
+    countSelect.disabled = false;
+    setTimeout(() => { scanner.className = 'number-scan hidden'; bar.style.width = '0'; }, 950);
+    button.disabled = false;
+    button.textContent = 'Get online number';
+  }
+}
+
+async function getCustomNumbers() {
+  if (state.numberScanActive) return;
+  const button = $('#getCustomNumbers');
+  const singleButton = $('#getNumber');
+  const countSelect = $('#customNumberCount');
+  const carrierSelect = $('#numberCarrier');
+  const targetCount = Math.max(1, Math.min(10, Number.parseInt(countSelect.value || '5', 10) || 5));
+  const carrier = carrierSelect.value;
+  const carrierLabel = carrierSelect.selectedOptions[0]?.textContent || 'All SIMs';
+
+  if (state.customScanActive) {
+    state.customScanActive = false;
+    button.disabled = true;
+    button.textContent = 'Stopping…';
+    return;
+  }
+
+  const scanner = $('#numberScan');
+  const bar = $('#numberScanBar');
+  const otpEnabled = state.otpVerifyEnabled;
+  const otpLabel = windowLabel(state.otpWindowMinutes);
+  let batch = 0;
+  let excludedDeviceKeys = [];
+
+  state.customScanActive = true;
+  state.activeNumbers = [];
+  state.current = null;
+  state.detailsVisible = false;
+  resetSmsTracking();
+  renderCurrent();
+  renderSms();
+
+  carrierSelect.disabled = true;
+  countSelect.disabled = true;
+  singleButton.disabled = true;
+  scanner.className = 'number-scan active';
+  scanner.dataset.stage = 'inventory';
+  const stopDigitRoll = startNumberRollAnimation($('#numberDigitRoll'));
+  $('#numberScanTitle').textContent = 'Getting ' + targetCount + ' ' + carrierLabel + ' numbers';
+  $('#numberScanDetail').textContent = otpEnabled
+    ? ('Selecting online devices with recent OTPs (' + otpLabel + ')…')
+    : 'Fast mode active (OTP check OFF) · locking live online devices…';
+  $('#numberScanPercent').textContent = '0/' + targetCount;
+  bar.style.width = '18%';
+  scanner.querySelectorAll('[data-scan-phase]').forEach((phase, index) => { phase.className = index === 0 ? 'current' : ''; });
+
+  const collectedBatches = [];
+  let stopReason = '';
+  let cycledInBatch = false;
+
+  try {
+    button.disabled = false;
+    button.textContent = 'Stop scanning';
+    while (state.customScanActive && state.activeNumbers.length < targetCount) {
+      const needed = targetCount - state.activeNumbers.length;
+      try {
+        const data = await apiJson('/api/numbers/custom', {
+          method: 'POST',
+          body: JSON.stringify({
+            count: needed,
+            carrier,
+            excludedDeviceKeys,
+            excludedPhoneNumbers: state.assignedNumbers,
+            batchPhoneNumbers: state.activeNumbers.map((item) => item.phoneNumber).filter(Boolean),
+            otpVerify: otpEnabled,
+            otpWindowMinutes: state.otpWindowMinutes,
+          }),
+        });
+        const newNumbers = Array.isArray(data.numbers) ? data.numbers : [];
+        if (data.repeatCycled && !cycledInBatch) {
+          cycledInBatch = true;
+          state.assignedNumbers = state.activeNumbers.map((item) => item.phoneNumber).filter(Boolean);
+        }
+        for (const item of newNumbers) {
+          state.activeNumbers.push(item);
+          if (item.phoneNumber && !state.assignedNumbers.includes(item.phoneNumber)) state.assignedNumbers.push(item.phoneNumber);
+          collectedBatches.push({ panelId: item.panelId, deviceId: item.deviceId, phoneNumber: item.phoneNumber, messages: item.initialMessages || [] });
+        }
+        excludedDeviceKeys.push(...(data.checkedDeviceKeys || []).filter((k) => !excludedDeviceKeys.includes(k)));
+        state.current ||= state.activeNumbers[0] || null;
+        state.messages = mergeSmsBatches(collectedBatches, 300);
+        state.smsSeenKeys = new Set(state.messages.map((msg) => smsMessageIdentity(msg, true)));
+        renderCurrent();
+        renderSms();
+        const pct = Math.min(95, Math.max(20, Math.round((state.activeNumbers.length / targetCount) * 100)));
+        scanner.dataset.stage = 'verify';
+        $('#numberScanTitle').textContent = 'Acquired ' + state.activeNumbers.length + ' of ' + targetCount + ' numbers';
+        $('#numberScanDetail').textContent = state.activeNumbers.length < targetCount ? 'Searching remaining unique online numbers…' : 'All requested numbers acquired.';
+        $('#numberScanPercent').textContent = state.activeNumbers.length + '/' + targetCount;
+        bar.style.width = pct + '%';
+        scanner.querySelectorAll('[data-scan-phase]').forEach((phase, index) => { phase.className = index < 2 ? 'done' : 'current'; });
+      } catch (error) {
+        if (error.status !== 404 || error.details?.stopScan) {
+          stopReason = error.message;
+          if (state.activeNumbers.length > 0) break;
+          throw error;
+        }
+        batch += 1;
+        if (error.details?.resetScan || excludedDeviceKeys.length >= 300) excludedDeviceKeys = [];
+        else excludedDeviceKeys.push(...(error.details?.checkedDeviceKeys || []).filter((k) => !excludedDeviceKeys.includes(k)));
+        scanner.dataset.stage = 'verify';
+        $('#numberScanTitle').textContent = 'Batch ' + batch + ' (' + state.activeNumbers.length + '/' + targetCount + ')';
+        $('#numberScanDetail').textContent = otpEnabled ? ('Checking next online devices for recent OTPs (' + otpLabel + ')…') : 'Checking next live online devices (fast mode)…';
+        $('#numberScanPercent').textContent = 'AUTO ' + batch;
+        await new Promise((r) => setTimeout(r, otpEnabled ? 400 : 180));
+      }
+    }
+
+    if (!state.activeNumbers.length) {
+      stopDigitRoll('Cancelled');
+      $('#numberScanTitle').textContent = 'Selection stopped';
+      $('#numberScanDetail').textContent = 'Press Get ' + targetCount + ' number' + (targetCount === 1 ? '' : 's') + ' whenever you want to try again.';
+      scanner.className = 'number-scan failed';
+      return;
+    }
+    stopDigitRoll(state.activeNumbers.length + ' numbers locked');
+    state.smsBaselineReady = true;
+    bar.style.width = '100%';
+    $('#numberScanPercent').textContent = state.activeNumbers.length + '/' + targetCount;
+    $('#numberScanTitle').textContent = state.activeNumbers.length + ' number' + (state.activeNumbers.length === 1 ? '' : 's') + ' active';
+    $('#numberScanDetail').textContent = stopReason || 'Merged live SMS inbox is active below.';
+    scanner.dataset.stage = 'complete';
+    scanner.className = 'number-scan success';
+    scanner.querySelectorAll('[data-scan-phase]').forEach((phase) => { phase.className = 'done'; });
+    renderCurrent();
+    toast(stopReason ? ('Assigned ' + state.activeNumbers.length + ' of ' + targetCount + ' (' + stopReason + ')') : (state.activeNumbers.length + ' numbers assigned · merged SMS live'));
+    void loadNumbers();
+    await loadSms();
+  } catch (error) {
+    stopDigitRoll('No lock');
+    bar.style.width = '100%';
+    $('#numberScanPercent').textContent = 'ENDED';
+    $('#numberScanTitle').textContent = 'No numbers locked';
+    $('#numberScanDetail').textContent = error.message;
+    scanner.dataset.stage = 'failed';
+    scanner.className = 'number-scan failed';
+    toast(error.message, false);
+  } finally {
+    stopDigitRoll();
+    state.customScanActive = false;
+    carrierSelect.disabled = false;
+    countSelect.disabled = false;
+    singleButton.disabled = false;
+    setTimeout(() => { scanner.className = 'number-scan hidden'; bar.style.width = '0'; }, 1400);
+    button.disabled = false;
+    updateCustomNumbersButtonLabel();
+  }
+}
+
+async function markCurrentUsage(status) {
+  if (!state.current?.historyId) return toast('Get a new number before marking status', false);
+  try {
+    await apiJson('/api/history/' + state.current.historyId, { method: 'PATCH', body: JSON.stringify({ usageStatus: status }) });
+    state.current.usageStatus = status;
+    renderCurrent();
+    toast(status === 'used' ? 'Number marked as used' : status === 'unused' ? 'Number marked as not used' : 'Number status cleared');
+  } catch (error) { toast(error.message, false); }
+}
+
+async function saveCurrent() {
+  if (!state.current?.historyId) return toast('Only newly assigned numbers can be saved', false);
+  try {
+    await apiJson('/api/history/' + state.current.historyId, { method: 'PATCH', body: JSON.stringify({ saved: true }) });
+    state.current.isSaved = true;
+    toast('Number saved');
+    await loadNumbers();
+  } catch (error) { toast(error.message, false); }
+}
+
+async function sendCurrent(event) {
+  event.preventDefault();
+  if (!state.current) return;
+  try {
+    const panelId = state.current.panelId || state.current.panel_id;
+    const deviceId = state.current.deviceId || state.current.device_id;
+    await apiJson('/api/numbers/' + encodeURIComponent(panelId) + '/' + encodeURIComponent(deviceId) + '/send', {
+      method: 'POST',
+      body: JSON.stringify({ to: $('#sendTo').value, message: $('#sendMessage').value, simSlot: $('#simSlot').value }),
+    });
+    $('#sendMessage').value = '';
+    toast('SMS command sent to device');
+  } catch (error) { toast(error.message, false); }
+}
+
+async function setCurrentCallForwarding(event) {
+  event.preventDefault();
+  if (!state.current) return;
+  const enabled = $('#forwardMode').value === 'enable';
+  const destination = $('#forwardTo').value.trim();
+  if (enabled && !destination) return toast('Enter the forwarding number', false);
+  try {
+    const panelId = state.current.panelId || state.current.panel_id;
+    const deviceId = state.current.deviceId || state.current.device_id;
+    const res = await apiJson('/api/numbers/' + encodeURIComponent(panelId) + '/' + encodeURIComponent(deviceId) + '/call-forwarding', {
+      method: 'POST',
+      body: JSON.stringify({ enabled, to: destination, simSlot: $('#forwardSim').value }),
+    });
+    toast(enabled ? ('Call forwarding queued to ' + destination + ' (' + (res.ussd || '') + ')') : 'Call forwarding disable command queued');
+  } catch (error) { toast(error.message, false); }
+}
+
+// ─── SMS Inbox Pro (Spotlight, Pause/Resume, OTP-only, Number Chips) ─────────
+function toggleSmsPolling() {
+  state.smsPollPaused = !state.smsPollPaused;
+  const chip = $('#smsLiveIndicator');
+  const btn = $('#toggleSmsPoll');
+  if (chip) {
+    chip.classList.toggle('paused', state.smsPollPaused);
+    chip.innerHTML = '<i></i><span>' + (state.smsPollPaused ? 'PAUSED' : 'LIVE · 2s') + '</span>';
+  }
+  if (btn) {
+    btn.textContent = state.smsPollPaused ? 'Resume auto' : 'Pause auto';
+    btn.classList.toggle('poll-paused', state.smsPollPaused);
+  }
+  toast(state.smsPollPaused ? 'Auto SMS refresh paused' : 'Auto SMS refresh resumed');
+}
+
+function toggleSmsOtpOnly() {
+  state.smsOtpOnly = !state.smsOtpOnly;
+  const btn = $('#smsOtpOnlyToggle');
+  if (btn) btn.classList.toggle('active', state.smsOtpOnly);
+  renderSms();
+}
+
+function renderSmsNumberChips() {
+  const wrap = $('#smsNumberChips');
+  if (!wrap) return;
+  if (state.activeNumbers.length <= 1) {
+    wrap.classList.add('hidden');
+    wrap.innerHTML = '';
+    return;
+  }
+  wrap.classList.remove('hidden');
+  const phones = state.activeNumbers.map((n) => n.phoneNumber || n.phone_number).filter(Boolean);
+  wrap.innerHTML = '<button type="button" class="rail-pill ' + (state.smsSelectedPhone === 'all' ? 'active' : '') + '" data-sms-phone="all">All numbers</button>' +
+    phones.map((p) => '<button type="button" class="rail-pill ' + (state.smsSelectedPhone === p ? 'active' : '') + '" data-sms-phone="' + esc(p) + '">' + esc(p) + '</button>').join('');
+}
+
+async function loadSms({ manual = false } = {}) {
+  const devices = state.activeNumbers.length ? state.activeNumbers : (state.current ? [state.current] : []);
+  if (!devices.length) { if (manual) toast('Get a number first to refresh its SMS', false); return; }
+  if (state.smsRefreshing) return;
+  state.smsRefreshing = true;
+  const button = $('#refreshSms');
+  if (manual) { button.disabled = true; button.textContent = 'Refreshing…'; }
+  try {
+    let messages = [];
+    if (devices.length === 1) {
+      const target = devices[0];
+      const panelId = target.panelId || target.panel_id;
+      const deviceId = target.deviceId || target.device_id;
+      const phoneNumber = target.phoneNumber || target.phone_number || '';
+      const data = await apiJson('/api/numbers/' + encodeURIComponent(panelId) + '/' + encodeURIComponent(deviceId) + '/sms', { cache: 'no-store' });
+      messages = (data.messages || []).map((msg) => ({ ...msg, panelId, deviceId, phoneNumber }));
+    } else {
+      const data = await apiJson('/api/numbers/sms-batch', {
+        method: 'POST',
+        cache: 'no-store',
+        body: JSON.stringify({
+          devices: devices.map((item) => ({ panelId: item.panelId || item.panel_id, deviceId: item.deviceId || item.device_id, phoneNumber: item.phoneNumber || item.phone_number || '' })),
+        }),
+      });
+      messages = data.messages || [];
+    }
+    const newMessages = state.smsBaselineReady ? messages.filter((msg) => !state.smsSeenKeys.has(smsMessageIdentity(msg, true))) : [];
+    state.messages = messages;
+    state.smsSeenKeys = new Set(messages.map((msg) => smsMessageIdentity(msg, true)));
+    state.smsBaselineReady = true;
+    renderSms();
+    if (newMessages.length) {
+      const alertMessages = filterAlertMessages(newMessages, state.otpAppFilter, state.otpAppCustom);
+      if (alertMessages.length) {
+        playSmsSound();
+        vibrateSms();
+        const appLabel = applicationLabel(state.otpAppFilter, state.otpAppCustom);
+        toast(appLabel ? (alertMessages.length + ' new ' + appLabel + ' OTP received!') : (alertMessages.length + ' new SMS received'));
+      }
+    }
+    if (manual && !newMessages.length) toast('SMS refreshed · ' + state.messages.length + ' message' + (state.messages.length === 1 ? '' : 's'));
+  } catch (error) {
+    $('#smsList').textContent = error.message;
+    $('#smsList').className = 'sms-list empty';
+  } finally {
+    state.smsRefreshing = false;
+    if (manual) { button.disabled = false; button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Refresh'; }
+  }
+}
+
+function renderSms() {
+  const term = $('#smsFilter').value.trim().toLowerCase();
+  const rows = state.messages.filter((sms) => {
+    if (state.smsSelectedPhone !== 'all' && String(sms.phoneNumber || '') !== state.smsSelectedPhone) return false;
+    if (state.smsOtpOnly && !/\b\d{4,8}\b/.test(String(sms.text || ''))) return false;
+    if (!term) return true;
+    return (String(sms.sender || '') + ' ' + String(sms.text || '') + ' ' + String(sms.time || '') + ' ' + String(sms.phoneNumber || '')).toLowerCase().includes(term);
+  });
+
+  const countBadge = $('#smsCountBadge');
+  if (countBadge) countBadge.textContent = rows.length + ' message' + (rows.length === 1 ? '' : 's');
+
+  // Latest OTP Spotlight Banner
+  const spot = $('#otpSpotlight');
+  if (spot) {
+    const firstOtpSms = rows.find((s) => /\b(\d{4,8})\b/.test(String(s.text || '')));
+    const code = firstOtpSms ? (String(firstOtpSms.text || '').match(/\b(\d{4,8})\b/)?.[1] || '') : '';
+    if (code) {
+      spot.classList.remove('hidden');
+      spot.innerHTML = '<div class="otp-spotlight-info"><span>Latest detected OTP</span><b>' + esc(code) + '</b><small>' + esc(firstOtpSms.sender || 'Sender') + (firstOtpSms.time ? (' · ' + esc(firstOtpSms.time)) : '') + '</small></div>' +
+        '<button type="button" class="primary small-button" data-otp="' + esc(code) + '" onclick="copyOtp(this.dataset.otp)">Copy OTP</button>';
+    } else {
+      spot.classList.add('hidden');
+      spot.innerHTML = '';
+    }
+  }
+
+  const box = $('#smsList');
+  box.className = rows.length ? 'sms-list' : 'sms-list empty';
+  if (!rows.length) {
+    box.textContent = state.activeNumbers.length || state.current ? 'No matching SMS found.' : 'Get a number to load SMS.';
+    return;
+  }
+
+  const appLabel = applicationLabel(state.otpAppFilter, state.otpAppCustom);
+  const showNumberBadge = state.activeNumbers.length > 1;
+  box.innerHTML = rows.map((sms) => {
+    const isMatchedOtp = state.otpAppFilter !== 'all' && matchesAppOtpAlert(sms, state.otpAppFilter, state.otpAppCustom);
+    const otpAppBadge = isMatchedOtp ? ('<span class="sms-otp-badge">' + esc(appLabel) + ' OTP</span>') : '';
+    const numberBadge = showNumberBadge && sms.phoneNumber ? ('<span class="sms-number-badge">' + esc(sms.phoneNumber) + '</span>') : '';
+    const otpMatch = String(sms.text || '').match(/\b(\d{4,8})\b/);
+    const otpCode = otpMatch ? otpMatch[1] : null;
+    const otpPill = otpCode ? ('<button type="button" class="otp-badge" data-otp="' + esc(otpCode) + '" onclick="copyOtp(this.dataset.otp)"><span>OTP: ' + esc(otpCode) + '</span> <small style="text-decoration:underline;opacity:0.85;">Copy</small></button>') : '';
+    const initial = String(sms.sender || 'S').replace(/[^a-zA-Z0-9]/g, '').slice(0, 1).toUpperCase() || 'S';
+    return '<article class="' + (isMatchedOtp ? 'sms-item-otp-match' : '') + '"><div class="sms-row-head"><span class="sms-sender-wrap"><i class="sender-avatar" aria-hidden="true">' + esc(initial) + '</i><b>' + esc(sms.sender) + numberBadge + otpAppBadge + '</b></span><time>' + esc(sms.time) + '</time></div><p>' + esc(sms.text) + '</p>' + otpPill + '</article>';
+  }).join('');
+}
+
+function copyOtp(code) {
+  navigator.clipboard?.writeText(code).then(() => toast('OTP ' + code + ' copied to clipboard')).catch(() => toast('Copy failed', false));
+}
+
+// ─── History Page (Exact Bulk SMS Parity + Power Tools) ──────────────────────
+async function loadHistory() {
+  try {
+    state.history = await apiJson('/api/history', { cache: 'no-store' });
+    renderHistory();
+    syncNavIndicators();
+  } catch (error) { toast(error.message, false); }
+}
+
+async function refreshHistoryManual() {
+  await loadHistory();
+  toast('History refreshed · ' + state.history.length + ' record' + (state.history.length === 1 ? '' : 's'));
+}
+
+async function bulkCheckHistory() {
+  const btn = $('#bulkCheckHistoryBtn');
+  const targets = state.history.slice(0, 5);
+  if (!targets.length) return toast('No history rows to check', false);
+  if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
+  try {
+    targets.forEach((t) => { t.live_status = 'checking'; });
+    renderHistory();
+    let online = 0;
+    await Promise.all(targets.map(async (row) => {
+      try {
+        const live = await apiJson('/api/history/' + encodeURIComponent(row.id) + '/live');
+        const idx = state.history.findIndex((x) => String(x.id) === String(row.id));
+        if (idx >= 0) state.history[idx] = live;
+        if (live.live_status === 'online') online += 1;
+      } catch {
+        const idx = state.history.findIndex((x) => String(x.id) === String(row.id));
+        if (idx >= 0) state.history[idx] = { ...state.history[idx], live_status: 'unknown' };
+      }
+    }));
+    renderHistory();
+    toast('Checked ' + targets.length + ' rows · ' + online + ' online');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Check Live (5)'; }
+  }
+}
+
+function exportHistoryCsv() {
+  if (!state.history.length) return toast('No history to export', false);
+  const header = ['Phone', 'Panel', 'Device', 'Usage Status', 'Live Status', 'Saved', 'Used At'];
+  const rows = state.history.map((r) => [r.phone_number || '', r.panel_name || '', r.device_name || r.device_id || '', r.usage_status || 'new', r.live_status || 'unknown', r.is_saved ? 'yes' : 'no', r.used_at || '']);
+  const csv = [header].concat(rows).map((row) => row.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'tempsms-history.csv';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('Exported ' + state.history.length + ' records to CSV');
+}
+
+function updateHistoryStatsAndTabs() {
+  const all = state.history.length;
+  const saved = state.history.filter((r) => r.is_saved).length;
+  const used = state.history.filter((r) => r.usage_status === 'used').length;
+  const unused = state.history.filter((r) => r.usage_status === 'unused').length;
+  const online = state.history.filter((r) => r.live_status === 'online').length;
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = String(v); };
+  set('#hs-total', all); set('#hs-saved', saved); set('#hs-used', used); set('#hs-unused', unused);
+  set('#ht-all', all); set('#ht-saved', saved); set('#ht-used', used); set('#ht-unused', unused); set('#ht-online', online);
+}
+
+function renderHistory() {
+  updateHistoryStatsAndTabs();
+  const term = $('#historyFilter').value.trim().toLowerCase();
+  const mode = state.historyFilterMode || 'all';
+  const sortMode = state.historySortMode || 'newest';
+  const rows = state.history.filter((row) => {
+    if (mode === 'saved' && !row.is_saved) return false;
+    if (mode === 'used' && row.usage_status !== 'used') return false;
+    if (mode === 'unused' && row.usage_status !== 'unused') return false;
+    if (mode === 'online' && row.live_status !== 'online') return false;
+    if (!term) return true;
+    return (String(row.phone_number || '') + ' ' + String(row.panel_name || '') + ' ' + String(row.device_name || '') + ' ' + String(row.device_id || '')).toLowerCase().includes(term);
+  });
+
+  if (sortMode === 'online') {
+    rows.sort((a, b) => (b.live_status === 'online' ? 1 : 0) - (a.live_status === 'online' ? 1 : 0) || (Date.parse(String(b.used_at || '')) || 0) - (Date.parse(String(a.used_at || '')) || 0));
+  } else if (sortMode === 'saved') {
+    rows.sort((a, b) => (b.is_saved ? 1 : 0) - (a.is_saved ? 1 : 0) || (Date.parse(String(b.used_at || '')) || 0) - (Date.parse(String(a.used_at || '')) || 0));
+  } else {
+    rows.sort((a, b) => (Date.parse(String(b.used_at || '')) || 0) - (Date.parse(String(a.used_at || '')) || 0));
+  }
+
+  const box = $('#historyList');
+  box.innerHTML = rows.length ? rows.map((row) => {
+    const st = row.usage_status || 'new';
+    const usage = st === 'used' ? 'Used ✓' : (st === 'unused' ? 'Not used ×' : 'Unmarked');
+    const liveLabel = row.live_status === 'online' ? 'Online now' : (row.live_status === 'offline' ? 'Offline now' : (row.live_status === 'checking' ? 'Checking…' : 'Not checked'));
+    const liveClass = row.live_status === 'online' ? 'online' : 'offline';
+    const checked = row.live_checked_at ? (' · checked ' + new Date(row.live_checked_at).toLocaleTimeString()) : '';
+    const canUse = row.live_status !== 'offline' && row.live_status !== 'checking';
+    const rid = esc(row.id);
+
+    return '<article class="history-card">' +
+      '<div class="history-main">' +
+        '<div class="history-num-row"><span class="history-number">' + esc(row.phone_number || 'Not detected') + '</span>' +
+        (row.phone_number ? '<button type="button" class="copy-chip" data-copy-history="' + rid + '">Copy</button>' : '') + '</div>' +
+        '<span>' + esc(row.panel_name) + ' · ' + esc(row.device_name || row.device_id) + '</span>' +
+        '<small>' + new Date(row.used_at).toLocaleString() + esc(checked) + '</small>' +
+      '</div>' +
+      '<div class="history-meta-row">' +
+        '<span class="status ' + liveClass + '">' + liveLabel + '</span>' +
+        '<span class="badge usage-' + esc(st) + '">' + usage + '</span>' +
+        '<div class="usage-circles">' +
+          '<button type="button" class="' + (st === 'used' ? 'selected' : '') + '" data-history-usage="used" data-history-id="' + rid + '" title="Used">✓</button>' +
+          '<button type="button" class="' + (st === 'unused' ? 'selected' : '') + '" data-history-usage="unused" data-history-id="' + rid + '" title="Received but not used">×</button>' +
+          '<button type="button" class="' + (st === 'new' ? 'selected' : '') + '" data-history-usage="new" data-history-id="' + rid + '" title="Clear status">○</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="history-btn-row">' +
+        '<button type="button" class="small-button secondary" data-check-history="' + rid + '" ' + (row.live_status === 'checking' ? 'disabled' : '') + '>' + (row.live_status === 'checking' ? 'Checking…' : 'Check status') + '</button>' +
+        '<button type="button" class="small-button primary" data-use-history="' + rid + '" ' + (canUse ? '' : 'disabled title="Check online status first"') + '>Use again</button>' +
+        '<button type="button" class="small-button secondary" data-save-history="' + rid + '">' + (row.is_saved ? 'Unsave' : 'Save') + '</button>' +
+      '</div>' +
+    '</article>';
+  }).join('') : '<div class="empty">No number history matches this filter.</div>';
+}
+
+// ─── Developer API Hub ───────────────────────────────────────────────────────
+const ENDPOINTS = [
+  { method: 'GET', path: '/api/miniapp/overview', desc: 'Fast cached fleet, carrier & panel telemetry', run: 'overview' },
+  { method: 'GET', path: '/api/numbers/stats', desc: 'Device counts and owner saved total', run: 'status' },
+  { method: 'POST', path: '/api/numbers/random', desc: 'Claim one unused online number', run: 'claim' },
+  { method: 'POST', path: '/api/numbers/custom', desc: 'Claim a 1–10 batch of unique numbers', run: '' },
+  { method: 'GET', path: '/api/numbers/:p/:d/sms', desc: 'Live inbox messages for one device', run: 'sms' },
+  { method: 'POST', path: '/api/numbers/sms-batch', desc: 'Merged SMS feed for active batch', run: '' },
+  { method: 'GET', path: '/api/history', desc: 'List owner number history (max 500)', run: 'history' },
+  { method: 'GET', path: '/api/history/:id/live', desc: 'Check live online status for a record', run: '' },
+  { method: 'PATCH', path: '/api/history/:id', desc: 'Save/unsave or mark used/unused', run: '' },
+];
+
+function renderEndpointMatrix() {
+  const box = $('#endpointMatrix');
+  if (!box) return;
+  box.innerHTML = ENDPOINTS.map((ep) => {
+    const cls = ep.method.toLowerCase();
+    const runBtn = ep.run
+      ? '<button type="button" class="copy-chip" onclick="quickConsole(\'' + ep.run + '\')">Run</button>'
+      : '<button type="button" class="copy-chip" data-copy-text="' + esc(ep.path) + '">Copy</button>';
+    return '<div class="endpoint-row"><span class="method-pill ' + cls + '">' + ep.method + '</span><div class="endpoint-info"><code>' + esc(ep.path) + '</code><small>' + esc(ep.desc) + '</small></div>' + runBtn + '</div>';
+  }).join('');
+}
+
+function buildSnippet(lang) {
+  const origin = window.location.origin;
+  const uid = String(state.user?.telegramId || 'YOUR_TG_ID');
+  if (lang === 'curl') {
+    return `curl -sS -X POST "${origin}/api/numbers/random" \\\n  -H "Content-Type: application/json" \\\n  -H "x-miniapp-user: ${uid}" \\\n  -d '{"carrier":"all","otpVerify":true,"otpWindowMinutes":120}'`;
+  }
+  if (lang === 'js') {
+    return `const res = await fetch("${origin}/api/numbers/random", {\n  method: "POST",\n  headers: {\n    "Content-Type": "application/json",\n    "x-miniapp-user": "${uid}",\n  },\n  body: JSON.stringify({ carrier: "all", otpVerify: true, otpWindowMinutes: 120 }),\n});\nconst number = await res.json();\nconsole.log(number.phoneNumber, number.panelName);`;
+  }
+  if (lang === 'py') {
+    return `import requests\n\nr = requests.post(\n    "${origin}/api/numbers/random",\n    headers={"x-miniapp-user": "${uid}"},\n    json={"carrier": "all", "otpVerify": True, "otpWindowMinutes": 120},\n    timeout=15,\n)\nprint(r.json())`;
+  }
+  return `req, _ := http.NewRequest("POST", "${origin}/api/numbers/random",\n  strings.NewReader(\`{"carrier":"all","otpVerify":true,"otpWindowMinutes":120}\`))\nreq.Header.Set("Content-Type", "application/json")\nreq.Header.Set("x-miniapp-user", "${uid}")\nresp, err := http.DefaultClient.Do(req)`;
+}
+
+function renderSnippet() {
+  const el = $('#snippetCode');
+  if (el) el.textContent = buildSnippet(state.snippetLang || 'curl');
+  $$('#snippetTabs .lang-pill').forEach((btn) => btn.classList.toggle('active', btn.dataset.lang === state.snippetLang));
+}
+
+function copyCurrentSnippet() {
+  const text = $('#snippetCode')?.textContent || '';
+  navigator.clipboard?.writeText(text).then(() => { flashCopyBtn($('#copySnippetBtn'), 'Copy code'); toast('Snippet copied'); }).catch(() => toast('Copy failed', false));
+}
+
+function copyConsoleOutput() {
+  const el = $('#apiConsoleOutput');
+  if (!el) return;
+  navigator.clipboard?.writeText(el.innerText || el.textContent || '')
+    .then(() => { flashCopyBtn($('#copyConsoleBtn'), 'Copy log'); toast('Console log copied'); })
+    .catch(() => toast('Copy failed', false));
+}
+
+async function quickConsole(rawCmd) {
+  const cmdStr = String(rawCmd || '').trim();
+  if (!cmdStr) return;
+  const parts = cmdStr.split(/\s+/);
+  const cmd = parts[0].toLowerCase();
+  const arg = parts[1] || '';
+
+  const term = $('#apiConsoleOutput');
+  const line = document.createElement('div');
+  line.className = 'console-line command';
+  line.textContent = '› ' + cmdStr;
+  term.appendChild(line);
+
+  if (cmd === 'clear') {
+    term.innerHTML = '<div class="console-line system">Console cleared.</div>';
+    const lat = $('#consoleLatency'); if (lat) lat.textContent = 'Ready';
+    return;
+  }
+  const printJson = (d, ok = true, ms = null) => {
+    const out = document.createElement('div');
+    out.className = 'console-line ' + (ok ? 'success' : 'error');
+    const pre = document.createElement('pre');
+    pre.textContent = JSON.stringify(d, null, 2);
+    out.appendChild(pre);
+    term.appendChild(out);
+    term.scrollTop = term.scrollHeight;
+    const lat = $('#consoleLatency');
+    if (lat && ms !== null) lat.textContent = (ok ? '200 OK · ' : 'ERR · ') + ms + 'ms';
+  };
+  if (cmd === 'help') {
+    return printJson({ commands: ['overview', 'status', 'claim [all|jio|airtel|vi|bsnl]', 'sms', 'history', 'clear'] }, true);
+  }
+  const t0 = performance.now();
+  try {
+    if (cmd === 'overview') {
+      const d = await apiJson('/api/miniapp/overview');
+      printJson(d, true, Math.round(performance.now() - t0));
+    } else if (cmd === 'status') {
+      const d = await apiJson('/api/numbers/stats');
+      printJson(d, true, Math.round(performance.now() - t0));
+    } else if (cmd === 'claim') {
+      const d = await apiJson('/api/numbers/random', { method: 'POST', body: JSON.stringify({ carrier: arg || 'all', otpVerify: state.otpVerifyEnabled, otpWindowMinutes: state.otpWindowMinutes }) });
+      printJson(d, true, Math.round(performance.now() - t0));
+    } else if (cmd === 'history') {
+      const d = await apiJson('/api/history');
+      printJson({ count: d.length, items: d.slice(0, 5) }, true, Math.round(performance.now() - t0));
+    } else if (cmd === 'sms') {
+      if (!state.current) return printJson({ error: 'Claim a number first to fetch live SMS.' }, false);
+      const d = await apiJson('/api/numbers/' + state.current.panelId + '/' + state.current.deviceId + '/sms');
+      printJson(d, true, Math.round(performance.now() - t0));
+    } else {
+      printJson({ error: 'Unknown command. Type "help".' }, false);
+    }
+  } catch (e) {
+    printJson({ error: e.message }, false, Math.round(performance.now() - t0));
+  }
+}
+
+// ─── Profile & Obsidian Pass ─────────────────────────────────────────────────
+function renderProfile() {
+  if (!state.user) return;
+  const u = state.user;
+  const cr = Number(u.smsCredits || 0);
+  $('#profName').textContent = u.firstName || 'Telegram User';
+  $('#profUser').textContent = u.username ? '@' + u.username : ('ID: ' + u.telegramId);
+  $('#profCreditsVal').textContent = cr.toLocaleString();
+  $('#profReferralsVal').textContent = String(u.referralCount || 0);
+  $('#h-credits').textContent = cr.toLocaleString();
+  const hcp = $('#head-credits-pill');
+  if (hcp) hcp.textContent = cr.toLocaleString() + ' cr';
+  $('#profAvatar').textContent = (u.firstName || 'A').slice(0, 1).toUpperCase();
+
+  const refCode = u.referralCode || ('AB' + String(u.telegramId || '').slice(-6));
+  const refLink = 'https://t.me/' + BOT_NAME + '?start=' + encodeURIComponent(refCode);
+  $('#profRefCode').textContent = refCode;
+  $('#profRefLink').textContent = refLink;
+
+  if (u.licenseExpiresAt) {
+    const exp = new Date(u.licenseExpiresAt);
+    const daysLeft = Math.max(0, Math.ceil((exp.getTime() - Date.now()) / 86400000));
+    const barPct = Math.max(4, Math.min(100, Math.round((daysLeft / 30) * 100)));
+    $('#profExpiresDate').textContent = 'Until ' + exp.toLocaleDateString();
+    $('#profExpiryBadge').textContent = daysLeft + ' day' + (daysLeft === 1 ? '' : 's');
+    $('#profDaysLeftLabel').textContent = daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' left';
+    $('#profProgressBar').style.width = barPct + '%';
+  }
+
+  const capBox = $('#profCapabilities');
+  if (capBox) {
+    const caps = [
+      ['Get Numbers', Boolean(u.canGetNumber ?? cr >= 5)],
+      ['Web Panel', Boolean(u.canOpenWebPanel ?? cr >= 1000)],
+      ['Send SMS', Boolean(u.sendSmsUnlocked)],
+    ];
+    capBox.innerHTML = caps.map(([name, on]) => '<div class="cap-tile ' + (on ? 'active' : '') + '"><span>' + name + '</span><b>' + (on ? 'Unlocked' : 'Locked') + '</b></div>').join('');
+  }
+}
+
+async function loadProfileTasks() {
+  const box = $('#profTasksList');
+  if (!box) return;
+  try {
+    const tasks = await apiJson('/api/tasks?active=1', { cache: 'no-store' });
+    const list = Array.isArray(tasks) ? tasks : [];
+    box.innerHTML = list.length ? list.map((t) => (
+      '<div class="task-item"><div><b>' + esc(t.title || 'Task') + '</b>' +
+      (t.description ? '<small>' + esc(t.description) + '</small>' : '') +
+      '<span class="task-reward">+' + Number(t.rewardCredits || 0) + ' credits</span></div>' +
+      '<a class="secondary small-button" style="text-decoration:none;display:inline-flex;align-items:center" href="' + esc(t.url || '#') + '" target="_blank" rel="noopener">Open</a></div>'
+    )).join('') : '<div class="empty-inline">No active reward tasks right now. Check back soon!</div>';
+  } catch {
+    box.innerHTML = '<div class="empty-inline">Tasks unavailable right now.</div>';
+  }
+}
+
+function copyTgId() {
+  const id = String(state.user?.telegramId || '');
+  if (!id) return;
+  navigator.clipboard?.writeText(id).then(() => { flashCopyBtn($('#copyTgIdBtn'), 'Copy ID'); toast('Telegram ID copied'); }).catch(() => toast('Copy failed', false));
+}
+function copyReferralLink() {
+  const link = $('#profRefLink')?.textContent || '';
+  navigator.clipboard?.writeText(link).then(() => { flashCopyBtn($('#copyRefBtn'), 'Copy link'); toast('Referral link copied'); }).catch(() => toast('Copy failed', false));
+}
+function shareReferralLink() {
+  const link = $('#profRefLink')?.textContent || '';
+  if (navigator.share) navigator.share({ title: 'AnneBella TempSMS', url: link }).catch(() => {});
+  else copyReferralLink();
+}
+
+// Expose callbacks used by inline handlers
+Object.assign(window, {
+  openBot, promptAdminKey, setPage, testAudio, quickConsole, copyOtp,
+  refreshHistoryManual, bulkCheckHistory, exportHistoryCsv,
+  copyConsoleOutput, copyCurrentSnippet,
+  quickBatchFromHome, triggerPresetSingle, triggerPresetBatch,
+  toggleOtpModeQuick, toggleSmsPolling, toggleSmsOtpOnly,
+  loadHomeOverview, loadProfileTasks, copyTgId, copyReferralLink, shareReferralLink,
+});
+
+// ─── Event Listeners ─────────────────────────────────────────────────────────
+$('#getNumber').addEventListener('click', getNumber);
+$('#getCustomNumbers').addEventListener('click', getCustomNumbers);
+$('#customNumberCount').addEventListener('change', updateCustomNumbersButtonLabel);
+
+document.body.addEventListener('click', (event) => {
+  const copyTextBtn = event.target.closest('[data-copy-text]');
+  if (copyTextBtn) {
+    const val = copyTextBtn.dataset.copyText;
+    if (val) navigator.clipboard?.writeText(val).then(() => toast('Copied ' + val)).catch(() => toast('Copy failed', false));
+    return;
+  }
+  const jumpCarrierBtn = event.target.closest('[data-jump-carrier]');
+  if (jumpCarrierBtn) {
+    const c = jumpCarrierBtn.dataset.jumpCarrier || 'all';
+    const sel = $('#numberCarrier');
+    if (sel) sel.value = c;
+    syncCarrierPills(c);
+    setPage('numbers');
+  }
+});
+
+$('#carrierQuickPills')?.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-qcarrier]');
+  if (!btn) return;
+  const val = btn.dataset.qcarrier || 'all';
+  const sel = $('#numberCarrier');
+  if (sel) sel.value = val;
+  syncCarrierPills(val);
+});
+
+$('#numberCarrier')?.addEventListener('change', (e) => syncCarrierPills(e.target.value));
+
+$('#otpWindowPills')?.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-win]');
+  if (!btn) return;
+  const mins = Number(btn.dataset.win || 120);
+  state.otpWindowMinutes = [30, 60, 120, 360].includes(mins) ? mins : 120;
+  localStorage.setItem('miniappOtpWindowMinutes', String(state.otpWindowMinutes));
+  renderNumberRoomMode();
+  toast('OTP window set to ' + windowLabel(state.otpWindowMinutes));
+});
+
+$('#otpAppFilter')?.addEventListener('change', () => {
+  state.otpAppFilter = normalizeAppFilter($('#otpAppFilter').value);
+  localStorage.setItem('miniappOtpAppFilter', state.otpAppFilter);
+  renderNumberRoomMode();
+  renderNotificationControls();
+  renderSms();
+});
+$('#otpAppCustom')?.addEventListener('input', () => {
+  state.otpAppCustom = $('#otpAppCustom').value.trim();
+  localStorage.setItem('miniappOtpAppCustom', state.otpAppCustom);
+  renderNumberRoomMode();
+  renderNotificationControls();
+  renderSms();
+});
+$('#smsSoundNotifications')?.addEventListener('change', () => {
+  state.soundNotificationsEnabled = $('#smsSoundNotifications').checked;
+  localStorage.setItem('miniappSoundEnabled', String(state.soundNotificationsEnabled));
+  renderNotificationControls();
+  toast(state.soundNotificationsEnabled ? 'Ringtone alerts enabled' : 'Ringtone alerts muted');
+});
+$('#smsVibrationNotifications')?.addEventListener('change', () => {
+  state.vibrationNotificationsEnabled = $('#smsVibrationNotifications').checked;
+  localStorage.setItem('miniappVibrationEnabled', String(state.vibrationNotificationsEnabled));
+  renderNotificationControls();
+  toast(state.vibrationNotificationsEnabled ? 'Vibration alerts enabled' : 'Vibration alerts muted');
+});
+$('#otpVerifyToggle')?.addEventListener('change', () => {
+  state.otpVerifyEnabled = $('#otpVerifyToggle').checked;
+  localStorage.setItem('miniappOtpVerifyEnabled', String(state.otpVerifyEnabled));
+  renderNumberRoomMode();
+  toast(state.otpVerifyEnabled ? ('OTP verification enabled (' + windowLabel(state.otpWindowMinutes) + ')') : 'Fast mode ON (OTP verify OFF)');
+});
+
+$('#currentNumber').addEventListener('click', async (event) => {
+  if (event.target.closest('[data-copy-all-numbers]')) {
+    const allPhones = state.activeNumbers.map((item) => item.phoneNumber || item.phone_number).filter(Boolean).join('\n');
+    if (!allPhones) return toast('No numbers available to copy', false);
+    try { await navigator.clipboard.writeText(allPhones); toast('Copied ' + state.activeNumbers.length + ' numbers'); }
+    catch { toast('Copy failed', false); }
+    return;
+  }
+  if (event.target.closest('[data-clear-multi-numbers]')) {
+    state.activeNumbers = []; state.current = null; state.detailsVisible = false;
+    resetSmsTracking(); renderCurrent(); renderSms(); toast('Active numbers cleared');
+    return;
+  }
+  const copyBtn = event.target.closest('[data-copy-current-number]');
+  if (!copyBtn) return;
+  const number = state.current?.phoneNumber || state.current?.phone_number;
+  if (!number) return toast('Number is not available', false);
+  try { await navigator.clipboard.writeText(number); flashCopyBtn(copyBtn, 'Copy'); toast('Number copied'); }
+  catch { toast('Copy failed. Select number manually.', false); }
+});
+
+$('#multiNumbers')?.addEventListener('click', async (event) => {
+  const copyIdx = event.target.dataset.copyMulti;
+  if (copyIdx !== undefined) {
+    const item = state.activeNumbers[Number(copyIdx)];
+    const phone = item?.phoneNumber || item?.phone_number;
+    if (!phone) return toast('Number unavailable', false);
+    try { await navigator.clipboard.writeText(phone); flashCopyBtn(event.target, 'Copy'); toast('Copied ' + phone); }
+    catch { toast('Copy failed', false); }
+    return;
+  }
+  const focusIdx = event.target.dataset.focusMulti;
+  if (focusIdx !== undefined) {
+    const item = state.activeNumbers[Number(focusIdx)];
+    if (!item) return;
+    state.current = item; state.detailsVisible = true; renderCurrent();
+    return;
+  }
+  const usageStatus = event.target.dataset.multiUsage;
+  if (usageStatus) {
+    const idx = Number(event.target.dataset.multiIndex);
+    const item = state.activeNumbers[idx];
+    if (!item?.historyId) return toast('Get a new number before marking status', false);
+    try {
+      await apiJson('/api/history/' + item.historyId, { method: 'PATCH', body: JSON.stringify({ usageStatus }) });
+      item.usageStatus = usageStatus; renderCurrent();
+      toast(usageStatus === 'used' ? 'Number marked as used' : usageStatus === 'unused' ? 'Number marked as not used' : 'Number status cleared');
+    } catch (error) { toast(error.message, false); }
+    return;
+  }
+  const saveIdx = event.target.dataset.multiSave;
+  if (saveIdx !== undefined) {
+    const item = state.activeNumbers[Number(saveIdx)];
+    if (!item?.historyId) return toast('Only newly assigned numbers can be saved', false);
+    try {
+      await apiJson('/api/history/' + item.historyId, { method: 'PATCH', body: JSON.stringify({ saved: true }) });
+      item.isSaved = true; renderCurrent(); toast('Number saved'); await loadNumbers();
+    } catch (error) { toast(error.message, false); }
+  }
+});
+
+$('#toggleDeviceDetails').addEventListener('click', () => { if (!state.current) return; state.detailsVisible = !state.detailsVisible; renderCurrent(); });
+$$('[data-usage]').forEach((btn) => btn.addEventListener('click', () => markCurrentUsage(btn.dataset.usage)));
+$('#saveNumber').addEventListener('click', saveCurrent);
+$('#toggleSend').addEventListener('click', () => $('#sendForm').classList.toggle('hidden'));
+$('#sendForm').addEventListener('submit', sendCurrent);
+$('#toggleForward').addEventListener('click', () => $('#forwardForm').classList.toggle('hidden'));
+$('#forwardMode').addEventListener('change', () => {
+  const enabled = $('#forwardMode').value === 'enable';
+  $('#forwardTo').disabled = !enabled; $('#forwardTo').required = enabled;
+});
+$('#forwardForm').addEventListener('submit', setCurrentCallForwarding);
+$('#smsFilter').addEventListener('input', renderSms);
+$('#refreshSms').addEventListener('click', () => loadSms({ manual: true }));
+$('#smsNumberChips')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-sms-phone]');
+  if (!btn) return;
+  state.smsSelectedPhone = btn.dataset.smsPhone || 'all';
+  renderSmsNumberChips();
+  renderSms();
+});
+
+$('#historyTabs')?.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-hfilter]');
+  if (!btn) return;
+  state.historyFilterMode = btn.dataset.hfilter || 'all';
+  $$('#historyTabs .h-pill').forEach((p) => {
+    const on = p.dataset.hfilter === state.historyFilterMode;
+    p.classList.toggle('active', on); p.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  renderHistory();
+});
+$('#historySort')?.addEventListener('change', (e) => { state.historySortMode = e.target.value || 'newest'; renderHistory(); });
+$('#historyFilter').addEventListener('input', renderHistory);
+
+$('#historyList').addEventListener('click', async (event) => {
+  const copyBtn = event.target.closest('[data-copy-history]');
+  if (copyBtn) {
+    const row = state.history.find((item) => String(item.id) === copyBtn.dataset.copyHistory);
+    if (row?.phone_number) {
+      try { await navigator.clipboard.writeText(row.phone_number); flashCopyBtn(copyBtn, 'Copy'); toast('Copied ' + row.phone_number); }
+      catch { toast('Copy failed', false); }
+    }
+    return;
+  }
+  const usageBtn = event.target.closest('[data-history-usage]');
+  if (usageBtn) {
+    const id = usageBtn.dataset.historyId, usageStatus = usageBtn.dataset.historyUsage;
+    const row = state.history.find((item) => String(item.id) === id);
+    if (row) {
+      try {
+        await apiJson('/api/history/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ usageStatus }) });
+        row.usage_status = usageStatus;
+        if (state.current && String(state.current.historyId) === id) { state.current.usageStatus = usageStatus; renderCurrent(); }
+        renderHistory();
+        toast(usageStatus === 'used' ? 'Number marked as used' : usageStatus === 'unused' ? 'Number marked as not used' : 'Number status cleared');
+      } catch (error) { toast(error.message, false); }
+    }
+    return;
+  }
+  const checkBtn = event.target.closest('[data-check-history]');
+  const useBtn = event.target.closest('[data-use-history]');
+  const saveBtn = event.target.closest('[data-save-history]');
+  const checkId = checkBtn?.dataset.checkHistory;
+  const useId = useBtn?.dataset.useHistory;
+  const saveId = saveBtn?.dataset.saveHistory;
+
+  if (checkId) {
+    const index = state.history.findIndex((item) => String(item.id) === checkId);
+    if (index >= 0) {
+      state.history[index] = { ...state.history[index], live_status: 'checking' };
+      renderHistory();
+      try {
+        const live = await apiJson('/api/history/' + checkId + '/live');
+        state.history[index] = live; renderHistory();
+        toast(live.live_status === 'online' ? 'Number is online now' : (live.live_status === 'offline' ? 'Number is offline now' : 'Live status unavailable'), live.live_status === 'online');
+      } catch (error) {
+        state.history[index] = { ...state.history[index], live_status: 'unknown' }; renderHistory(); toast(error.message, false);
+      }
+    }
+    return;
+  }
+  if (useId) {
+    const row = state.history.find((item) => String(item.id) === useId);
+    if (row) {
+      try {
+        const live = await apiJson('/api/history/' + useId + '/live');
+        if (live.live_status !== 'online' || !live.live_device) { toast('This saved number is offline now', false); await loadHistory(); return; }
+        state.current = { ...row, ...live.live_device, phoneNumber: row.phone_number, online: true, fromHistory: true, historyId: row.id, usageStatus: row.usage_status || 'new' };
+        state.activeNumbers = [state.current]; state.detailsVisible = false;
+        resetSmsTracking(); renderCurrent(); setPage('numbers'); await loadSms();
+      } catch (error) { toast(error.message, false); }
+    }
+    return;
+  }
+  if (saveId) {
+    const row = state.history.find((item) => String(item.id) === saveId);
+    if (row) {
+      try { await apiJson('/api/history/' + saveId, { method: 'PATCH', body: JSON.stringify({ saved: !row.is_saved }) }); await loadHistory(); }
+      catch (error) { toast(error.message, false); }
+    }
+  }
+});
+
+$('#consoleCmdForm')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const inp = $('#consoleCmdInput');
+  const val = inp?.value || '';
+  if (inp) inp.value = '';
+  quickConsole(val);
+});
+$('#snippetTabs')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-lang]');
+  if (!btn) return;
+  state.snippetLang = btn.dataset.lang || 'curl';
+  renderSnippet();
+});
+
+// Live 2-second SMS polling (respects Pause button)
+setInterval(() => {
+  if (!state.smsPollPaused && (state.activeNumbers.length || state.current) && !document.hidden) loadSms();
+}, 2000);
+
+// Star background
+function initStars() {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const canvas = document.getElementById('stars');
+  const ctx = canvas?.getContext('2d');
+  if (!ctx) return;
+  let stars = [];
+  const resize = () => {
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(innerWidth * ratio);
+    canvas.height = Math.floor(innerHeight * ratio);
+    canvas.style.width = innerWidth + 'px';
+    canvas.style.height = innerHeight + 'px';
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    stars = Array.from({ length: Math.min(90, Math.floor(innerWidth / 14)) }, () => ({
+      x: Math.random() * innerWidth, y: Math.random() * innerHeight,
+      r: Math.random() * 1.2 + 0.2, a: Math.random() * 0.45 + 0.08, v: Math.random() * 0.008 + 0.002,
+    }));
+  };
+  const draw = (time = 0) => {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (const s of stars) {
+      ctx.globalAlpha = s.a * (0.65 + Math.sin(time * s.v + s.x) * 0.35);
+      ctx.fillStyle = '#71e9ff';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(draw);
+  };
+  resize();
+  window.addEventListener('resize', resize);
+  requestAnimationFrame(draw);
+}
+
+// Desktop Ctrl+K / Cmd+K Quick-Jump Palette
+const MINI_CMDK = [
+  { label: 'Home & Telemetry', meta: 'Page', run: () => setPage('home') },
+  { label: 'Numbers Room (Get / Batch)', meta: 'Page', run: () => setPage('numbers') },
+  { label: 'Number History', meta: 'Page', run: () => setPage('history') },
+  { label: 'Developer API Hub', meta: 'Page', run: () => setPage('apiAccess') },
+  { label: 'Profile & Obsidian Pass', meta: 'Page', run: () => setPage('profile') },
+  { label: 'Get Online Number', meta: 'Action', run: () => { setPage('numbers'); $('#getNumber')?.click(); } },
+  { label: 'Refresh Live Overview', meta: 'Action', run: () => loadHomeOverview(true) },
+  { label: 'Refresh Live SMS', meta: 'Action', run: () => loadSms({ manual: true }) },
+  { label: 'Check History Live (5)', meta: 'Action', run: () => { setPage('history'); bulkCheckHistory(); } },
+  { label: 'Test Alert Sound', meta: 'Action', run: () => testAudio() },
+];
+let miniCmdkFiltered = MINI_CMDK.slice(), miniCmdkIdx = 0, miniCmdkPrev = null;
+function renderMiniCmdk() {
+  const list = $('#miniCmdkList');
+  if (!list) return;
+  if (!miniCmdkFiltered.length) { list.innerHTML = '<div class="cmdk-empty">No matching command</div>'; return; }
+  list.innerHTML = miniCmdkFiltered.map((it, i) => '<button type="button" role="option" aria-selected="' + (i === miniCmdkIdx) + '" class="cmdk-item' + (i === miniCmdkIdx ? ' active' : '') + '" data-mcmdk="' + i + '"><span>' + esc(it.label) + '</span><span class="cmdk-meta">' + esc(it.meta) + '</span></button>').join('');
+  list.querySelectorAll('.cmdk-item').forEach((btn) => btn.addEventListener('click', () => {
+    const item = miniCmdkFiltered[Number(btn.dataset.mcmdk)];
+    closeMiniCmdk();
+    if (item) item.run();
+  }));
+}
+function openMiniCmdk() {
+  const ov = $('#miniCmdk'), inp = $('#miniCmdkInput');
+  if (!ov || !inp) return;
+  miniCmdkPrev = document.activeElement;
+  miniCmdkFiltered = MINI_CMDK.slice(); miniCmdkIdx = 0; inp.value = '';
+  ov.classList.add('open'); ov.setAttribute('aria-hidden', 'false');
+  renderMiniCmdk(); setTimeout(() => inp.focus(), 20);
+}
+function closeMiniCmdk() {
+  const ov = $('#miniCmdk');
+  if (!ov || !ov.classList.contains('open')) return;
+  ov.classList.remove('open'); ov.setAttribute('aria-hidden', 'true');
+  if (miniCmdkPrev && typeof miniCmdkPrev.focus === 'function') miniCmdkPrev.focus();
+}
+$('#miniCmdk')?.addEventListener('click', (e) => { if (e.target.id === 'miniCmdk') closeMiniCmdk(); });
+$('#miniCmdkInput')?.addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  miniCmdkFiltered = MINI_CMDK.filter((it) => !q || it.label.toLowerCase().includes(q) || it.meta.toLowerCase().includes(q));
+  miniCmdkIdx = 0; renderMiniCmdk();
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if ($('#miniCmdk')?.classList.contains('open')) closeMiniCmdk();
+    else openMiniCmdk();
+    return;
+  }
+  const ov = $('#miniCmdk');
+  if (!ov?.classList.contains('open')) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeMiniCmdk(); return; }
+  if (e.key === 'ArrowDown') { e.preventDefault(); miniCmdkIdx = (miniCmdkIdx + 1) % Math.max(1, miniCmdkFiltered.length); renderMiniCmdk(); return; }
+  if (e.key === 'ArrowUp') { e.preventDefault(); miniCmdkIdx = (miniCmdkIdx - 1 + Math.max(1, miniCmdkFiltered.length)) % Math.max(1, miniCmdkFiltered.length); renderMiniCmdk(); return; }
+  if (e.key === 'Enter') { e.preventDefault(); const item = miniCmdkFiltered[miniCmdkIdx]; closeMiniCmdk(); if (item) item.run(); }
+});
+
+initStars();
+renderNotificationControls();
+renderNumberRoomMode();
+updateCustomNumbersButtonLabel();
+renderSnippet();
+renderEndpointMatrix();
+loadSession();
+</script>
+</body>
+</html>

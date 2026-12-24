@@ -13,9 +13,26 @@ export const databaseConfigured = Boolean(databaseUrl);
 // Keep the HTTP process alive when the database variable is temporarily
 // missing so platform healthchecks can still report the real service status.
 // Database-backed routes will fail clearly until DATABASE_URL is configured.
-export const pool = databaseUrl
-  ? new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 5000 })
-  : new Pool({ connectionTimeoutMillis: 5000 });
+function buildPoolConfig(url: string | undefined): pg.PoolConfig {
+  if (!url) return { connectionTimeoutMillis: 5000 };
+  try {
+    const parsed = new URL(url);
+    const sslmode = (parsed.searchParams.get("sslmode") || "").toLowerCase();
+    const needsInsecureSsl = ["require", "prefer", "verify-ca"].includes(sslmode);
+    if (needsInsecureSsl) {
+      parsed.searchParams.delete("sslmode");
+    }
+    return {
+      connectionString: parsed.toString(),
+      connectionTimeoutMillis: 5000,
+      ...(needsInsecureSsl ? { ssl: { rejectUnauthorized: false } } : {}),
+    };
+  } catch {
+    return { connectionString: url, connectionTimeoutMillis: 5000 };
+  }
+}
+
+export const pool = new Pool(buildPoolConfig(databaseUrl));
 
 const requiredRuntimeTables = [
   "firebase_panels",

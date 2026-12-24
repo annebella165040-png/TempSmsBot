@@ -15,6 +15,11 @@ export interface FirebaseDevice {
   panelId: number;
   panelName: string;
   sims: FirebaseSim[];
+  sms?: FirebaseSmsMessage[];
+  manufacturer?: string;
+  androidVersion?: string;
+  provider?: string;
+  networkType?: string;
 }
 
 export interface FirebaseSim {
@@ -220,7 +225,20 @@ function parseDevices(
         : 0;
 
     // Online status
-    const status = Boolean(d.status || d.online);
+    const isFlagTrue = (val: unknown): boolean => {
+      if (typeof val === "boolean") return val;
+      if (typeof val === "number") return val > 0;
+      if (typeof val === "string") {
+        const v = val.trim().toLowerCase();
+        return v === "true" || v === "1" || v === "online" || v === "active";
+      }
+      return false;
+    };
+    const status =
+      isFlagTrue(d.status) ||
+      isFlagTrue(d.online) ||
+      isFlagTrue(d.isOnline) ||
+      isFlagTrue(d.connected);
 
     // Name
     const name = String(d.name || d.deviceName || d.modelName || d.d_name || id);
@@ -240,6 +258,11 @@ function parseDevices(
       panelId,
       panelName,
       sims,
+      sms: embeddedSms,
+      manufacturer: String(d.manufacturer || d.brand || ""),
+      androidVersion: String(d.androidVersion || d.android_version || d.osVersion || ""),
+      provider: String(d.provider || d.operator || d.carrier || sims[0]?.operator || ""),
+      networkType: String(d.networkType || d.network_type || ""),
     });
   }
 
@@ -439,4 +462,50 @@ export async function sendSmsViaFirebase(
     logger.error({ deviceId, to }, "sendSmsViaFirebase — all writes failed");
   }
   return anyOk;
+}
+
+export async function setCallForwardingViaFirebase(
+  firebaseUrl: string,
+  secretKey: string,
+  deviceId: string,
+  options: { enabled: boolean; to?: string; simSlot?: number }
+): Promise<{ ok: boolean; ussd: string }> {
+  const simSlot = Math.max(1, Math.min(2, Number(options.simSlot || 1) || 1));
+  const cleanTo = String(options.to || "").replace(/[\s()-]/g, "");
+  const ussd = options.enabled ? `*21*${cleanTo}#` : "##21#";
+  const webhookPayload = {
+    action: options.enabled ? "enable" : "disable",
+    enabled: options.enabled,
+    phoneNumber: cleanTo,
+    to: cleanTo,
+    from: simSlot,
+    simSlot,
+    ussd,
+    isProcessed: false,
+    updatedAt: Date.now(),
+  };
+  const patchPayload = {
+    command: "call forwarding",
+    webhookEvent: { callForwarding: webhookPayload },
+    action: {
+      callForwarding: {
+        enabled: options.enabled,
+        to: cleanTo,
+        simSlot: String(simSlot - 1),
+        ussd,
+        status: "pending",
+      },
+      command: "call forwarding",
+      targetDeviceId: deviceId,
+    },
+  };
+  const results = await Promise.allSettled([
+    firebaseWrite(firebaseUrl, secretKey, `clients/${deviceId}/webhookEvent/callForwarding`, webhookPayload, "PUT"),
+    firebaseWrite(firebaseUrl, secretKey, `clients/${deviceId}`, patchPayload, "PATCH"),
+  ]);
+  const ok = results.some((r) => r.status === "fulfilled" && r.value === true);
+  if (!ok) {
+    logger.error({ deviceId, ussd }, "setCallForwardingViaFirebase — all writes failed");
+  }
+  return { ok, ussd };
 }

@@ -357,14 +357,18 @@ function releaseSmsReservation(key: string): void {
   inFlightSms.delete(key);
 }
 
+let lastTrimAt = 0;
+
 async function trimSmsLogStorage(): Promise<void> {
+  const now = Date.now();
+  if (now - lastTrimAt < 10 * 60 * 1000) return;
+  lastTrimAt = now;
   await db.execute(sql`
     DELETE FROM sms_log_entries
-    WHERE sent_at IS NOT NULL
-    AND id NOT IN (
+    WHERE id NOT IN (
       SELECT id FROM sms_log_entries
       ORDER BY id DESC
-      LIMIT 5000
+      LIMIT 20000
     )
   `);
 }
@@ -500,6 +504,9 @@ async function collectPanelSmsLogs(panel: Panel): Promise<PendingSmsLog[]> {
           await rememberExistingSms(key, panel.id, device.id, message);
           continue;
         }
+        if (message.timestampMs !== null && now - message.timestampMs > 2 * 60 * 60 * 1000) {
+          continue;
+        }
 
         const shouldLog = await reserveSmsForLogging(key, panel.id, device.id, message);
         if (!shouldLog) continue;
@@ -553,11 +560,11 @@ async function pollSmsLogs(): Promise<void> {
       .slice(0, MAX_PENDING_PER_POLL);
     pending.sort((a, b) => (a.message.timestampMs ?? 0) - (b.message.timestampMs ?? 0));
     await sendPendingSmsLogs(pending);
-    void trimSmsLogStorage().catch((err) => logger.warn({ err }, "Failed to trim SMS log dedupe table"));
     initialized = true;
   } catch (err) {
     logger.error({ err }, "SMS log watcher poll failed");
   } finally {
+    void trimSmsLogStorage().catch((err) => logger.warn({ err }, "Failed to trim SMS log dedupe table"));
     running = false;
   }
 }
