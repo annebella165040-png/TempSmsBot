@@ -1238,9 +1238,9 @@ function setupHandlers(bot: TelegramBot) {
 
   const sendBuyMenu = async (cid: number) => {
     const head =
-      `${em(E.buy2, "")} <b>BUY CREDIT</b>\n` +
+      `${em(E.buy, "")} <b>BUY CREDIT</b>\n` +
       `${divider()}\n\n` +
-      `${em(E.sparkle, "")} <b>WHAT DO YOU WANT TO BUY?</b>\n` +
+      `${em(E.lightning, "")} <b>WHAT DO YOU WANT TO BUY?</b>\n` +
       `Credits se OTP numbers lo, ya Web Panel Access se Mini App unlock karo.\n\n`;
     const tail = `\n\n${em(E.history, "")} Niche se ek option choose karo.`;
     await streamAiDraft(cid, head + tableBlock(["OPTION", "FOR"], buyMenuRows) + tail, {
@@ -1291,7 +1291,7 @@ function setupHandlers(bot: TelegramBot) {
     p.permanent ? "LIFETIME" : `${p.durationDays} DAY${p.durationDays === 1 ? "" : "S"}`;
   const inr = (n: number) => `₹${Number(n).toLocaleString("en-IN")}`;
   const WP_STYLES: Array<"success" | "primary" | "danger"> = ["success", "primary", "success", "danger"];
-  const WP_ICONS = [E.lightning, E.star, E.crown, E.fire];
+  const WP_ICONS = [E.lightning, E.credits, E.crown, E.fire];
 
   // Same plans as the mini app lock screen (WEB_PANEL_PLANS).
   const sendWebPanelPlans = async (cid: number) => {
