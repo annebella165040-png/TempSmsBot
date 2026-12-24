@@ -1,21 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Annebella Bulk Sms high-tech logo">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <radialGradient id="space" cx="34%" cy="22%" r="92%"><stop offset="0" stop-color="#10385c"/><stop offset=".42" stop-color="#061b2c"/><stop offset="1" stop-color="#01070c"/></radialGradient>
-    <linearGradient id="edge" x1="70" y1="52" x2="438" y2="454" gradientUnits="userSpaceOnUse"><stop stop-color="#65f8ff"/><stop offset=".45" stop-color="#00e5c8"/><stop offset="1" stop-color="#008cff"/></linearGradient>
-    <linearGradient id="glyph" x1="157" y1="150" x2="356" y2="365" gradientUnits="userSpaceOnUse"><stop stop-color="#e6ffff"/><stop offset=".42" stop-color="#5dfff0"/><stop offset="1" stop-color="#17a8ff"/></linearGradient>
-    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4"/></filter>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%">
+      <stop offset="0" stop-color="#0B1C3D"/>
+      <stop offset="1" stop-color="#040C1F"/>
+    </radialGradient>
+    <radialGradient id="disc" cx="50%" cy="42%" r="60%">
+      <stop offset="0" stop-color="#12305E"/>
+      <stop offset="0.55" stop-color="#0A1D40"/>
+      <stop offset="1" stop-color="#06122B"/>
+    </radialGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2D5C93"/>
+      <stop offset="0.5" stop-color="#14325C"/>
+      <stop offset="1" stop-color="#2A5A90"/>
+    </linearGradient>
+    <linearGradient id="lOuter" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#8FD2FB"/>
+      <stop offset="0.6" stop-color="#B6E4FE"/>
+      <stop offset="1" stop-color="#D2EEFF"/>
+    </linearGradient>
+    <linearGradient id="lInner" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#3B9EF5"/>
+      <stop offset="1" stop-color="#6FBDF8"/>
+    </linearGradient>
+    <linearGradient id="rArm" x1="1" y1="0" x2="0.2" y2="1">
+      <stop offset="0" stop-color="#2E84E0"/>
+      <stop offset="0.55" stop-color="#2771CC"/>
+      <stop offset="1" stop-color="#3C95E6"/>
+    </linearGradient>
+    <linearGradient id="rEdge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5DB0F4"/>
+      <stop offset="1" stop-color="#7CC2F6"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="22" result="b"/>
+      <feColorMatrix in="b" type="matrix" values="0 0 0 0 0.25  0 0 0 0 0.55  0 0 0 0 1  0 0 0 0.3 0"/>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>
-  <rect width="512" height="512" rx="108" fill="url(#space)"/>
-  <path d="M256 32 438 137v210L256 452 74 347V137Z" fill="#031421" stroke="#113d55" stroke-width="10"/>
-  <path d="M256 51 421 146v191L256 432 91 337V146Z" fill="none" stroke="url(#edge)" stroke-width="5" filter="url(#glow)"/>
-  <path d="M256 76 398 158v164l-142 82-142-82V158Z" fill="none" stroke="#00e5c8" stroke-opacity=".2" stroke-width="2"/>
-  <g fill="none" stroke="#24dded" stroke-linecap="round" stroke-width="5" opacity=".72"><path d="M91 190h54l28 28"/><path d="M421 190h-54l-28 28"/><path d="M91 322h54l29-28"/><path d="M421 322h-54l-29-28"/><path d="M256 51v58l-22 22"/><path d="M256 432v-58l22-22"/></g>
-  <g fill="#86fff4" filter="url(#glow)"><circle cx="91" cy="190" r="7"/><circle cx="421" cy="190" r="7"/><circle cx="91" cy="322" r="7"/><circle cx="421" cy="322" r="7"/><circle cx="256" cy="51" r="7"/><circle cx="256" cy="432" r="7"/></g>
-  <path d="M128 329 195 159h77l66 170h-54l-15-40h-76l-15 40Zm81-84h44l-22-59Z" fill="url(#glyph)" filter="url(#glow)"/>
-  <path d="M276 159h34c40 0 64 20 64 51 0 18-9 31-24 40 20 8 31 22 31 43 0 32-25 52-66 52h-39v-43h37c12 0 19-5 19-14 0-10-7-15-21-15h-35v-40h31c12 0 18-5 18-14s-6-14-19-14h-30Z" fill="url(#glyph)"/>
-  <path d="M168 349h176c13 0 23 10 23 23v10l-28-14H168c-13 0-23-10-23-23v-9l23 13Z" fill="#061a26" stroke="#00e5c8" stroke-width="4"/>
-  <g fill="#70fff0"><circle cx="212" cy="359" r="6"/><circle cx="256" cy="359" r="6"/><circle cx="300" cy="359" r="6"/></g>
-  <path d="M138 117h236M144 395h224" stroke="#71e9ff" stroke-opacity=".16" stroke-width="2"/>
-  <ellipse cx="256" cy="256" rx="139" ry="139" fill="none" stroke="#00b8ff" stroke-opacity=".12" stroke-width="18" filter="url(#soft)"/>
+
+  <!-- rounded square -->
+  <rect width="1024" height="1024" rx="150" fill="url(#bg)"/>
+  <!-- disc + ring -->
+  <circle cx="512" cy="512" r="392" fill="url(#disc)"/>
+  <circle cx="512" cy="512" r="392" fill="none" stroke="url(#ring)" stroke-width="7"/>
+  <circle cx="512" cy="512" r="372" fill="none" stroke="#0E2547" stroke-width="2" opacity=".8"/>
+
+  <g filter="url(#glow)">
+    <!-- ghost facet (translucent echo on the left) -->
+    <polygon points="236,286 300,286 380,706 352,718" fill="#A6D6FC" opacity=".28"/>
+    <!-- right arm -->
+    <polygon points="566,280 812,280 602,792 512,724" fill="url(#rArm)"/>
+    <polygon points="566,280 660,280 548,752 512,724" fill="url(#rEdge)" opacity=".7"/>
+    <!-- left arm: outer (pale) + inner (bright) facets -->
+    <polygon points="216,280 336,280 468,752 422,792" fill="url(#lOuter)"/>
+    <polygon points="336,280 462,280 516,716 468,752" fill="url(#lInner)"/>
+  </g>
 </svg>

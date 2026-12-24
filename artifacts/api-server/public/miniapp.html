@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-<meta name="theme-color" content="#06080E"/>
+<meta name="theme-color" content="#EEF6FD"/>
 <title>AnneBella TempSMS</title>
 <link rel="icon" href="/app-icon.svg" type="image/svg+xml"/>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="/miniapp-ui.css"/>
 </head>
 <body>
@@ -93,11 +93,12 @@
     <!-- PAGE 1: HOME (LIVE TELEMETRY COMMAND CENTER) -->
     <section id="home" class="page">
       <div class="home-hero-card">
+        <div class="mini-orbit" aria-hidden="true"><div class="ab3-stage" id="ab3-stage"><div class="ab3-core"><img src="/app-icon.svg" alt="" width="64" height="64"/></div></div></div>
         <div class="health-ring-wrap" aria-hidden="true">
           <svg viewBox="0 0 96 96" class="health-ring-svg">
-            <circle cx="48" cy="48" r="38" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="8"/>
+            <circle cx="48" cy="48" r="38" fill="none" stroke="rgba(4,12,31,0.16)" stroke-width="8"/>
             <circle id="homeHealthRing" cx="48" cy="48" r="38" fill="none" stroke="url(#homeRingGrad)" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 238.76"/>
-            <defs><linearGradient id="homeRingGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#10B981"/><stop offset="100%" stop-color="#38BDF8"/></linearGradient></defs>
+            <defs><linearGradient id="homeRingGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#1A5BAA"/><stop offset="100%" stop-color="#6AB4F5"/></linearGradient></defs>
           </svg>
           <div class="health-ring-center"><b id="homeHealthPct">--%</b><span>LIVE</span></div>
         </div>
@@ -106,7 +107,7 @@
             <span class="section-meta">Live operations mesh</span>
             <span id="homeSyncTime" class="sync-chip">Syncing…</span>
           </div>
-          <h2>AnneBella TempSMS Command</h2>
+          <h2>AnneBella<span class="hl">TempSMS Command</span></h2>
           <small id="homeMeshSub">Connected to live Firebase Realtime DB panels</small>
           <div class="home-hero-cta">
             <button type="button" class="primary" onclick="setPage('numbers')">Claim Live Number</button>
@@ -810,8 +811,8 @@ const tg = window.Telegram?.WebApp;
 if (tg) {
   tg.ready();
   tg.expand();
-  if (tg.setHeaderColor) tg.setHeaderColor('#06080E');
-  if (tg.setBackgroundColor) tg.setBackgroundColor('#06080E');
+  if (tg.setHeaderColor) tg.setHeaderColor('#EEF6FD');
+  if (tg.setBackgroundColor) tg.setBackgroundColor('#EEF6FD');
   const syncTgViewport = () => {
     const h = tg.viewportStableHeight || tg.viewportHeight;
     if (h) document.documentElement.style.setProperty('--tg-viewport-stable-height', Math.round(h) + 'px');
@@ -3183,6 +3184,30 @@ updateCustomNumbersButtonLabel();
 renderSnippet();
 renderEndpointMatrix();
 loadSession();
+</script>
+<script>
+(function(){
+  var stage=document.getElementById('ab3-stage');if(!stage)return;
+  var slugs=['whatsapp','telegram','google','instagram','facebook','x','amazon','paytm','flipkart','snapchat'];
+  var reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var items=slugs.map(function(s,i){var el=document.createElement('div');el.className='ab3-logo';
+    var im=document.createElement('img');im.alt='';im.width=20;im.height=20;im.decoding='async';
+    im.src='https://api.iconify.design/simple-icons/'+s+'.svg?color=%23040C1F';el.appendChild(im);stage.appendChild(el);
+    return {el:el,a:i/slugs.length*Math.PI*2};});
+  var t0=performance.now(),raf=0,vis=true;
+  function frame(now){
+    var w=stage.clientWidth,h=stage.clientHeight,rx=w*0.42,ry=h*0.26,t=reduce?0:(now-t0)/1000*0.32;
+    for(var i=0;i<items.length;i++){var it=items[i],a=it.a+t,z=Math.sin(a),x=Math.cos(a)*rx,y=z*ry,sc=0.62+0.48*(z+1)/2;
+      it.el.style.transform='translate('+x.toFixed(1)+'px,'+y.toFixed(1)+'px) scale('+sc.toFixed(3)+')';
+      it.el.style.opacity=(0.4+0.6*(z+1)/2).toFixed(2);it.el.style.zIndex=z>0?60:10;}
+    if(!reduce&&vis&&!document.hidden)raf=requestAnimationFrame(frame);
+  }
+  function go(){cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);}
+  if('IntersectionObserver' in window){new IntersectionObserver(function(e){vis=e[0].isIntersecting;if(vis)go();}).observe(stage);}
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)go();});
+  window.addEventListener('resize',go);
+  go();
+})();
 </script>
 </body>
 </html>
