@@ -5,6 +5,7 @@ import fs from "fs";
 import { eq } from "drizzle-orm";
 import { db, botUsersTable, panelsTable } from "@workspace/db";
 import { verifyMiniAppLicense } from "../lib/miniAppLicense";
+import { WEB_PANEL_PLANS, isPermanentExpiry } from "../lib/billing";
 import {
   extractPhoneFromSms,
   fetchDeviceSms,
@@ -130,7 +131,7 @@ function getRequestOwnerId(req: Request): string {
 
 // ─── Helper functions (Bulk SMS parity) ──────────────────────────────────────
 
-function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+export function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
   return new Promise<T>((resolve) => {
     const timer = setTimeout(() => resolve(fallback), Math.max(250, ms));
     promise
@@ -145,7 +146,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T
   });
 }
 
-function normalizePhoneNumber(raw: unknown): string {
+export function normalizePhoneNumber(raw: unknown): string {
   const digits = String(raw || "").replace(/\D/g, "");
   if (digits.length < 7) return "";
   if (digits.length >= 10) {
@@ -155,7 +156,7 @@ function normalizePhoneNumber(raw: unknown): string {
   return digits.length > 10 ? digits.slice(-10) : digits;
 }
 
-function normalizeCarrier(raw: unknown): (typeof CARRIER_FILTERS)[number] {
+export function normalizeCarrier(raw: unknown): (typeof CARRIER_FILTERS)[number] {
   const value = String(raw || "all").trim().toLowerCase();
   if (CARRIER_FILTERS.includes(value as (typeof CARRIER_FILTERS)[number])) {
     return value as (typeof CARRIER_FILTERS)[number];
@@ -199,7 +200,7 @@ function resolveCandidatePhone(device: FirebaseDevice): string {
   return "";
 }
 
-function selectDeviceForCarrier(
+export function selectDeviceForCarrier(
   device: FirebaseDevice,
   carrier: string,
   excludedPhones: Set<string> = new Set(),
@@ -427,7 +428,7 @@ async function refreshMiniAppInventory(): Promise<void> {
   return activeRefreshPromise;
 }
 
-async function getMiniAppInventory({ background = false, allowEmpty = false } = {}): Promise<CachedInventory> {
+export async function getMiniAppInventory({ background = false, allowEmpty = false } = {}): Promise<CachedInventory> {
   const isStale = !inventoryCache.ready || Date.now() - inventoryCache.updatedAt > INVENTORY_TTL_MS;
   if (isStale) {
     const task = refreshMiniAppInventory();
@@ -597,12 +598,15 @@ router.post("/miniapp/api/profile", async (req, res): Promise<void> => {
         smsCredits: 1000,
         canGetNumber: true,
         canOpenWebPanel: true,
+        isPermanent: false,
         sendSmsUnlocked: true,
         assignedDeviceId: null,
         assignedPanelId: null,
         createdAt: now.toISOString(),
         isBanned: false,
+        webPanelExpiresAt: expiry.toISOString(),
         licenseExpiresAt: expiry.toISOString(),
+        plans: WEB_PANEL_PLANS,
         isDemo: true,
       });
       return;
@@ -618,18 +622,6 @@ router.post("/miniapp/api/profile", async (req, res): Promise<void> => {
   }
 
   const telegramId = String(verified.user.id);
-
-  if (!license) {
-    res.status(403).json({ error: "Locked now. To unlock it you need more credits. Open Web Panel from bot dashboard to generate a 1 month license." });
-    return;
-  }
-
-  const licenseResult = verifyMiniAppLicense(license, telegramId);
-  if (!licenseResult.ok) {
-    res.status(403).json({ error: "Locked now. To unlock it you need more credits. Open Web Panel from bot dashboard to generate a 1 month license." });
-    return;
-  }
-
   let [user] = await db.select().from(botUsersTable).where(eq(botUsersTable.telegramId, telegramId));
   if (!user) {
     [user] = await db
@@ -644,6 +636,27 @@ router.post("/miniapp/api/profile", async (req, res): Promise<void> => {
       .returning();
   }
 
+  const now = new Date();
+  const dbExpiry = user.webPanelExpiresAt && user.webPanelExpiresAt > now ? user.webPanelExpiresAt : null;
+  const licenseResult = license ? verifyMiniAppLicense(license, telegramId) : { ok: false as const, error: "License missing" };
+  const licExpiry = licenseResult.ok ? licenseResult.expiresAt : null;
+
+  let activeExpiry: Date | null = null;
+  if (dbExpiry && licExpiry) activeExpiry = dbExpiry > licExpiry ? dbExpiry : licExpiry;
+  else activeExpiry = dbExpiry || licExpiry;
+
+  if (!activeExpiry) {
+    res.status(403).json({
+      error: "Web Panel Access is locked. Choose a plan (Daily ₹199, Weekly ₹999, Monthly ₹2,999, or Permanent ₹7,999) to unlock.",
+      code: "WEB_PANEL_LOCKED",
+      telegramId: user.telegramId,
+      firstName: user.firstName,
+      smsCredits: user.smsCredits,
+      plans: WEB_PANEL_PLANS,
+    });
+    return;
+  }
+
   res.json({
     id: user.id,
     telegramId: user.telegramId,
@@ -653,13 +666,16 @@ router.post("/miniapp/api/profile", async (req, res): Promise<void> => {
     referralCount: user.referralCount,
     smsCredits: user.smsCredits,
     canGetNumber: user.smsCredits >= NUMBER_PURCHASE_CREDITS,
-    canOpenWebPanel: user.smsCredits >= WEB_PANEL_MIN_CREDITS,
+    canOpenWebPanel: true,
+    isPermanent: isPermanentExpiry(activeExpiry),
     sendSmsUnlocked: user.sendSmsUnlocked,
     assignedDeviceId: user.assignedDeviceId,
     assignedPanelId: user.assignedPanelId,
     createdAt: user.createdAt.toISOString(),
     isBanned: user.isBanned,
-    licenseExpiresAt: licenseResult.expiresAt.toISOString(),
+    webPanelExpiresAt: activeExpiry.toISOString(),
+    licenseExpiresAt: activeExpiry.toISOString(),
+    plans: WEB_PANEL_PLANS,
   });
 });
 

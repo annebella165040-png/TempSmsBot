@@ -100,6 +100,9 @@ async function buildAll() {
       "puppeteer",
       "puppeteer-core",
       "electron",
+      "qrcode",
+      "imapflow",
+      "mailparser",
     ],
     sourcemap: "linked",
     plugins: [

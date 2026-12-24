@@ -4,6 +4,7 @@ import pinoHttp from "pino-http";
 import router from "./routes";
 import adminRouter from "./routes/admin";
 import miniAppRouter from "./routes/miniapp";
+import billingApiRouter from "./routes/billingApi";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
@@ -35,6 +36,7 @@ app.use(express.urlencoded({ extended: true }));
 // directly. Keep the admin login available there as well as under /api.
 app.use("/", miniAppRouter);
 app.use("/", adminRouter);
+app.use("/", billingApiRouter);
 app.use("/api", router);
 
 export default app;

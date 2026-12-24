@@ -18,24 +18,45 @@
 <canvas id="stars" aria-hidden="true"></canvas>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<!-- LOCKED MODAL -->
+<!-- LOCKED MODAL (Plan-Based Web Panel Access + Inline UPI Checkout) -->
 <div id="lock-screen" class="lock-overlay" style="display:none">
-  <div class="lock-card">
+  <div class="lock-card wide">
     <div class="lock-icon-wrap" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
-    <h2 class="lock-title">Mini App Locked</h2>
+    <h2 class="lock-title">Web Panel Access Required</h2>
     <p class="lock-message" id="lock-message">
-      Locked now. To unlock it you need more credits.<br/>
-      Open Web Panel from bot dashboard to generate a 1 month license.
+      Choose a Web Panel Access plan to unlock the Mini App instantly via UPI QR + Gmail Auto-Verify.
     </p>
     <div class="lock-meta">
-      <div><label>Required Credits</label><span>1,000</span></div>
+      <div><label>Access Model</label><span>Paid Plan</span></div>
       <div><label>Current Credits</label><span id="lock-user-credits">0</span></div>
     </div>
-    <div class="lock-buttons">
-      <button type="button" class="primary" onclick="openBot('web_panel')">Open Web Panel in Bot</button>
-      <button type="button" class="secondary" onclick="openBot('buy_credit')">Buy Credits</button>
+    <div id="lock-plans-wrap" class="lock-plans-wrap">
+      <div class="pay-plans-grid" id="lock-plans-grid"></div>
+    </div>
+    <div id="lock-checkout-wrap" class="lock-checkout-wrap" style="display:none">
+      <div class="lock-qr-mini">
+        <img id="lock-qr-img" alt="UPI Payment QR"/>
+        <div class="checkout-meta" style="flex:1;width:100%">
+          <div class="checkout-field amount"><div><small>Exact Payable</small><b id="lock-pay-amount">₹0.00</b></div><button type="button" class="copy-chip" onclick="copyLockPayable()">Copy</button></div>
+          <div class="checkout-field"><div><small>Order Code</small><b id="lock-order-code">—</b></div><span class="checkout-timer" id="lock-timer">20:00</span></div>
+          <div class="checkout-field"><div><small>UPI ID</small><b id="lock-upi-id">—</b></div><button type="button" class="copy-chip" onclick="copyLockUpi()">Copy</button></div>
+        </div>
+      </div>
+      <div class="checkout-note" style="margin-top:8px">Pay the exact amount including paise for instant Gmail auto-verification, or enter your 12-digit UTR below.</div>
+      <div class="checkout-utr-row">
+        <input id="lock-utr-input" class="compact-input" placeholder="12-digit UTR / Ref (optional)"/>
+        <button type="button" class="primary" onclick="verifyLockOrder()">Verify Payment</button>
+      </div>
+      <div class="checkout-actions">
+        <a id="lock-upi-link" class="secondary small-button" style="text-decoration:none;display:inline-flex;align-items:center" href="#">Open UPI App</a>
+        <button type="button" class="secondary small-button" onclick="cancelLockOrder()">Change Plan</button>
+      </div>
+    </div>
+    <div class="lock-buttons" style="margin-top:12px">
+      <button type="button" class="secondary" onclick="openBot('web_panel')">Buy in Bot</button>
       <button type="button" class="text-button" onclick="openBot('support')">Contact Support</button>
     </div>
+    <div class="lock-support-line">Need help with payment? Contact <a href="https://t.me/indiaAicoder" target="_blank" rel="noopener">@indiaAicoder</a> on Telegram.</div>
     <div class="lock-footer">
       <button type="button" onclick="promptAdminKey()">Admin / Preview Access</button>
     </div>
@@ -59,7 +80,7 @@
             <small id="head-status-sub">Mesh ready</small>
           </div>
         </div>
-        <button type="button" class="head-credits-pill" id="head-credits-pill" onclick="setPage('profile')" title="View credits and membership">-- cr</button>
+        <button type="button" class="head-credits-pill" id="head-credits-pill" onclick="setPage('payments')" title="Credits & Web Panel Access">-- cr</button>
         <div class="header-actions">
           <button type="button" onclick="testAudio()" title="Test notification sound" aria-label="Test notification sound">
             <span class="action-icon"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></span>
@@ -442,6 +463,38 @@
 
     <!-- PAGE 4: DEVELOPER API HUB -->
     <section id="apiAccess" class="page">
+      <div class="wallet-hero">
+        <div>
+          <div class="wallet-kicker">Pay-per-OTP Public API</div>
+          <div class="wallet-balance"><span id="apiCreditBalance">--</span> Credits</div>
+          <div class="wallet-rule">₹1 = 1 Credit · 1 Credit deducted <b>ONLY when OTP arrives</b> · No OTP or Cancelled = <b>FREE</b></div>
+        </div>
+        <button type="button" class="primary" onclick="setPage('payments')">Buy Credits</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head-inline" style="margin-bottom:10px">
+          <div>
+            <h3>Generate API Key</h3>
+            <p class="section-meta">Create keys for Python, Go, JS, or cURL bots using /public-api/v1/*</p>
+          </div>
+          <button type="button" class="copy-chip" onclick="loadApiKeys()">Refresh</button>
+        </div>
+        <form id="apiKeyCreateForm" class="api-key-form" onsubmit="event.preventDefault();createApiKey();">
+          <input id="apiKeyNameInput" class="compact-input" placeholder="Key name (e.g., My OTP Bot)" maxlength="64"/>
+          <button type="submit" class="primary" id="apiKeyCreateBtn">Generate Key</button>
+        </form>
+        <div id="apiSecretReveal" class="api-secret-reveal">
+          <div class="wallet-kicker" style="color:var(--amber-bright)">Copy now — shown once only</div>
+          <code id="apiSecretValue"></code>
+          <div class="api-key-actions">
+            <button type="button" class="small-button primary" onclick="copyNewApiSecret()">Copy Secret</button>
+            <button type="button" class="small-button secondary" onclick="useNewApiSecretInConsole()">Load in Console</button>
+          </div>
+        </div>
+        <div id="apiKeysList" class="api-keys-list"><div class="empty-inline">Open API tab to load your keys…</div></div>
+      </div>
+
       <div class="card api-console-card">
         <div class="card-head-inline" style="margin-bottom:10px">
           <div>
@@ -451,11 +504,15 @@
           <span class="status online" id="consoleKeyStatus">API Ready</span>
         </div>
 
+        <div class="pub-key-bar">
+          <input id="publicApiKeyInput" class="compact-input" placeholder="Paste x-api-key (abs_...) for Public API console" autocomplete="off"/>
+          <button type="button" class="secondary small-button" onclick="savePublicApiKey()">Use Key</button>
+        </div>
         <div class="terminal-shell">
           <div class="terminal-chrome">
             <div class="terminal-chrome-left">
               <div class="term-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-              <span class="term-endpoint">/api/numbers/*</span>
+              <span class="term-endpoint">/public-api/v1/*</span>
             </div>
             <div class="terminal-chrome-right">
               <span id="consoleLatency" class="term-latency">Ready</span>
@@ -463,7 +520,7 @@
             </div>
           </div>
           <div class="console-output" id="apiConsoleOutput">
-            <div class="console-line system">AnneBella TempSMS Developer Console. Type "help", "overview", "status", "claim [carrier]", "sms", "history", or "clear".</div>
+            <div class="console-line system">Pay-per-OTP Console. Type "key abs_...", "status", "claim [carrier]", "sms [accessId]", "history [status]", "live [accessId]", "cancel [accessId]", "used [accessId]", "overview", or "clear".</div>
           </div>
           <form id="consoleCmdForm" class="console-input-bar">
             <span class="console-prompt">›</span>
@@ -473,9 +530,10 @@
         </div>
 
         <div class="console-quick">
-          <button type="button" onclick="quickConsole('overview')">overview</button>
+          <button type="button" onclick="quickConsole('status')">status</button>
           <button type="button" onclick="quickConsole('claim')">claim</button>
           <button type="button" onclick="quickConsole('history')">history</button>
+          <button type="button" onclick="quickConsole('overview')">overview</button>
           <button type="button" onclick="quickConsole('clear')">clear</button>
         </div>
       </div>
@@ -484,7 +542,7 @@
         <div class="card-head-inline" style="margin-bottom:10px">
           <div>
             <h3>Code snippets</h3>
-            <p class="section-meta">Auto-configured with your live origin and account header</p>
+            <p class="section-meta">Auto-configured for /public-api/v1/* with x-api-key header</p>
           </div>
           <button type="button" id="copySnippetBtn" class="copy-chip" onclick="copyCurrentSnippet()">Copy code</button>
         </div>
@@ -505,14 +563,111 @@
         <div class="card-head-inline" style="margin-bottom:10px">
           <div>
             <h3>Endpoint reference</h3>
-            <p class="section-meta">9 live Mini App REST routes — tap Run to test in console</p>
+            <p class="section-meta">Public Pay-per-OTP API routes (/public-api/v1/*) — tap Run or Copy</p>
           </div>
         </div>
         <div class="endpoint-grid" id="endpointMatrix"></div>
       </div>
     </section>
 
-    <!-- PAGE 5: OBSIDIAN PASS PROFILE & ACCOUNT SUITE -->
+    <!-- PAGE 5: PAYMENTS, CREDIT PACKS & WEB PANEL ACCESS -->
+    <section id="payments" class="page">
+      <div class="wallet-hero">
+        <div>
+          <div class="wallet-kicker">Wallet &amp; Membership</div>
+          <div class="wallet-balance"><span id="payBalanceVal">--</span> Credits</div>
+          <div class="wallet-rule">Web Panel Access: <b id="payAccessStatus">Checking…</b></div>
+        </div>
+        <button type="button" class="secondary small-button" onclick="loadPaymentsSummary(true)">Refresh</button>
+      </div>
+
+      <div class="pay-mode-tabs" role="tablist">
+        <button type="button" class="pay-mode-tab active" id="payTabCredits" onclick="setPaymentsMode('credits')">Buy Credits</button>
+        <button type="button" class="pay-mode-tab" id="payTabPlans" onclick="setPaymentsMode('web_panel')">Web Panel Access</button>
+      </div>
+
+      <div id="payCreditsPanel" class="card">
+        <div class="card-head-inline" style="margin-bottom:10px">
+          <div>
+            <h3>Credit Packs (₹1 = 1 Credit)</h3>
+            <p class="section-meta">Bonus credits included · 1 credit deducted ONLY when OTP arrives</p>
+          </div>
+        </div>
+        <div id="payPacksGrid" class="pay-grid"><div class="empty-inline">Loading packs…</div></div>
+        <form class="pay-custom-row" onsubmit="event.preventDefault();createCustomCreditOrder();">
+          <input id="payCustomAmount" class="compact-input" type="number" min="10" max="500000" placeholder="Custom ₹ amount (min ₹10, e.g. 500)"/>
+          <button type="submit" class="primary" id="payCustomBtn">Generate UPI QR</button>
+        </form>
+      </div>
+
+      <div id="payPlansPanel" class="card" style="display:none">
+        <div class="card-head-inline" style="margin-bottom:10px">
+          <div>
+            <h3>Web Panel Access Plans</h3>
+            <p class="section-meta">Instant unlock via UPI QR + Gmail Auto-Verify (replaces old 1,000-credit lock)</p>
+          </div>
+        </div>
+        <div id="payPlansGrid" class="pay-plans-grid"><div class="empty-inline">Loading plans…</div></div>
+      </div>
+
+      <div id="payActiveCheckout" class="card checkout-card" style="display:none">
+        <div class="card-head-inline" style="margin-bottom:10px">
+          <div>
+            <h3 id="chkTitle">Complete UPI Payment</h3>
+            <p class="section-meta" id="chkSubtitle">Scan with FamPay, PhonePe, GPay, Paytm, or any UPI app</p>
+          </div>
+          <span class="checkout-timer" id="chkTimer">20:00</span>
+        </div>
+        <div class="checkout-grid">
+          <div class="checkout-qr-box">
+            <img id="chkQrImg" alt="UPI QR code"/>
+            <small id="chkQrMode" style="color:#06131c;font-weight:700;font-size:10.5px">Scan to Pay</small>
+          </div>
+          <div class="checkout-meta">
+            <div class="checkout-field amount">
+              <div><small>Exact Payable Amount</small><b id="chkPayable">₹0.00</b></div>
+              <button type="button" class="copy-chip" onclick="copyCheckoutField('payable')">Copy</button>
+            </div>
+            <div class="checkout-field">
+              <div><small>Order Code</small><b id="chkOrderCode">—</b></div>
+              <button type="button" class="copy-chip" onclick="copyCheckoutField('code')">Copy</button>
+            </div>
+            <div class="checkout-field">
+              <div><small>UPI ID</small><b id="chkUpiId">—</b></div>
+              <button type="button" class="copy-chip" onclick="copyCheckoutField('upi')">Copy</button>
+            </div>
+            <div class="checkout-note">Pay the <b>exact amount including paise</b> (e.g. ₹199.42) so Gmail Auto-Verify matches your payment automatically in seconds.</div>
+            <form class="checkout-utr-row" onsubmit="event.preventDefault();verifyActiveOrder();">
+              <input id="chkUtrInput" class="compact-input" placeholder="12-digit UTR / UPI Ref (optional)"/>
+              <button type="submit" class="primary" id="chkVerifyBtn">Verify Payment</button>
+            </form>
+            <div class="checkout-actions">
+              <a id="chkUpiDeepLink" class="secondary small-button" style="text-decoration:none;display:inline-flex;align-items:center" href="#">Open UPI App</a>
+              <button type="button" class="secondary small-button" onclick="cancelActiveOrder()">Cancel Order</button>
+              <a id="chkSupportLink" class="copy-chip" style="text-decoration:none;display:inline-flex;align-items:center" href="https://t.me/indiaAicoder" target="_blank" rel="noopener">Support @indiaAicoder</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head-inline" style="margin-bottom:10px">
+          <h3>My Orders</h3>
+          <span class="badge" id="payOrdersCount">0</span>
+        </div>
+        <div id="payOrdersList" class="pay-list"><div class="empty-inline">No orders yet.</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head-inline" style="margin-bottom:10px">
+          <h3>Credit Ledger</h3>
+          <span class="badge" id="payTxCount">0</span>
+        </div>
+        <div id="payTxList" class="pay-list"><div class="empty-inline">No credit transactions yet.</div></div>
+      </div>
+    </section>
+
+    <!-- PAGE 6: OBSIDIAN PASS PROFILE & ACCOUNT SUITE -->
     <section id="profile" class="page">
       <div class="profile-shell">
         <div class="card profile-hero membership-pass">
@@ -589,8 +744,8 @@
             <h3>Quick account actions</h3>
           </div>
           <div class="button-row profile-actions">
-            <button type="button" class="primary" onclick="openBot('buy_credit')">Buy Credits</button>
-            <button type="button" class="secondary" onclick="openBot('web_panel')">Open Web Panel</button>
+            <button type="button" class="primary" onclick="setPage('payments');setPaymentsMode('credits')">Buy Credits</button>
+            <button type="button" class="secondary" onclick="setPage('payments');setPaymentsMode('web_panel')">Web Panel Plans</button>
             <button type="button" class="secondary" onclick="openBot('support')">Telegram Support</button>
             <button type="button" class="secondary" onclick="testAudio()">Test Alert Tone</button>
           </div>
@@ -631,6 +786,10 @@
   <button class="mini-nav-btn" data-page="apiAccess" onclick="setPage('apiAccess')">
     <svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-3 3 3 3m-6 0 3 3"/></svg>
     <span>API</span>
+  </button>
+  <button class="mini-nav-btn" data-page="payments" onclick="setPage('payments')">
+    <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+    <span>Pay</span>
   </button>
   <button class="mini-nav-btn" data-page="profile" onclick="setPage('profile')">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
@@ -696,6 +855,18 @@ const state = {
   vibrationNotificationsEnabled: localStorage.getItem('miniappVibrationEnabled') !== 'false',
   snippetLang: 'curl',
   user: null,
+  lockedTelegramId: '',
+  lockPlans: [],
+  lockOrder: null,
+  lockPollTimer: null,
+  lockTickTimer: null,
+  paymentsMode: 'credits',
+  billingSummary: null,
+  activeOrder: null,
+  payPollTimer: null,
+  payTickTimer: null,
+  lastCreatedApiKey: '',
+  publicApiKey: localStorage.getItem('miniappPublicApiKey') || '',
 };
 
 function windowLabel(mins) {
@@ -892,23 +1063,161 @@ function setPage(pageId) {
   if (pageId === 'home') { loadHomeOverview(false); renderNotificationControls(); renderNumberRoomMode(); }
   if (pageId === 'numbers') { loadNumbers(); if (!state.overview) loadHomeOverview(false); }
   if (pageId === 'history') loadHistory();
-  if (pageId === 'apiAccess') { renderSnippet(); renderEndpointMatrix(); }
+  if (pageId === 'apiAccess') { renderSnippet(); renderEndpointMatrix(); loadApiKeys(); syncApiBalanceBadge(); const ki = $('#publicApiKeyInput'); if (ki && state.publicApiKey) ki.value = state.publicApiKey; }
+  if (pageId === 'payments') { loadPaymentsSummary(false); }
+  if (pageId !== 'payments') { stopPaymentPolling(); }
   if (pageId === 'profile') { renderProfile(); loadProfileTasks(); }
   window.scrollTo(0, 0);
 }
 
-// ─── Lock Screen & Session ──────────────────────────────────────────────────
-function showLockScreen(message, credits) {
+// ─── Lock Screen & Plan-Based Inline Checkout ────────────────────────────────
+const FALLBACK_WP_PLANS = [
+  { id: 'wp_daily', label: 'Daily Access', subtitle: '24 Hours Full Access', rupees: 199, durationDays: 1, permanent: false, badge: '1 DAY' },
+  { id: 'wp_weekly', label: 'Weekly Access', subtitle: '7 Days Full Access', rupees: 999, durationDays: 7, permanent: false, badge: '7 DAYS' },
+  { id: 'wp_monthly', label: 'Monthly Access', subtitle: '30 Days Full Access', rupees: 2999, durationDays: 30, permanent: false, badge: 'POPULAR' },
+  { id: 'wp_permanent', label: 'Permanent Access', subtitle: 'Lifetime Unlimited Pass', rupees: 7999, durationDays: -1, permanent: true, badge: 'LIFETIME' },
+];
+
+function stopLockTimers() {
+  if (state.lockPollTimer) { clearInterval(state.lockPollTimer); state.lockPollTimer = null; }
+  if (state.lockTickTimer) { clearInterval(state.lockTickTimer); state.lockTickTimer = null; }
+}
+
+function renderLockPlans(plans) {
+  const grid = $('#lock-plans-grid');
+  if (!grid) return;
+  const list = Array.isArray(plans) && plans.length ? plans : FALLBACK_WP_PLANS;
+  state.lockPlans = list;
+  grid.innerHTML = list.map((p) => (
+    '<button type="button" class="pay-plan-card' + (p.permanent ? ' lifetime' : (p.id === 'wp_monthly' ? ' popular' : '')) + '" onclick="startLockPlanOrder(\'' + esc(p.id) + '\')">' +
+      '<span class="pay-badge">' + esc(p.badge || (p.permanent ? 'LIFETIME' : (p.durationDays + ' DAYS'))) + '</span>' +
+      '<span class="pay-card-title">' + esc(p.label) + '</span>' +
+      '<span class="pay-card-price">₹' + Number(p.rupees || 0).toLocaleString('en-IN') + '</span>' +
+      '<span class="pay-card-sub">' + esc(p.subtitle || (p.permanent ? 'Lifetime Access' : (p.durationDays + ' day(s)'))) + '</span>' +
+    '</button>'
+  )).join('');
+}
+
+function showLockScreen(message, credits, opts = {}) {
   const lock = $('#lock-screen');
   if (lock) lock.style.display = 'flex';
   const msgEl = $('#lock-message');
   if (msgEl && message) msgEl.innerHTML = message;
   const credEl = $('#lock-user-credits');
   if (credEl && typeof credits !== 'undefined') credEl.textContent = String(credits);
+  if (opts.telegramId) state.lockedTelegramId = String(opts.telegramId);
+  renderLockPlans(opts.plans);
+  const pw = $('#lock-plans-wrap');
+  const cw = $('#lock-checkout-wrap');
+  if (pw) pw.style.display = state.lockedTelegramId ? '' : 'none';
+  if (cw && !state.lockOrder) cw.style.display = 'none';
 }
+
 function hideLockScreen() {
+  stopLockTimers();
+  state.lockOrder = null;
   const lock = $('#lock-screen');
   if (lock) lock.style.display = 'none';
+}
+
+function updateLockTimer() {
+  const el = $('#lock-timer');
+  if (!el || !state.lockOrder?.expiresAt) return;
+  const ms = Math.max(0, Date.parse(state.lockOrder.expiresAt) - Date.now());
+  const sec = Math.floor(ms / 1000);
+  el.textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+  if (ms === 0) { stopLockTimers(); toast('Order expired — choose plan again', false); }
+}
+
+async function startLockPlanOrder(planId) {
+  if (!state.lockedTelegramId) { openBot('web_panel'); return; }
+  try {
+    const res = await fetch('/api/credits/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-miniapp-user': state.lockedTelegramId },
+      body: JSON.stringify({ orderType: 'web_panel', planId }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Could not create order');
+    state.lockOrder = d.order;
+    $('#lock-plans-wrap').style.display = 'none';
+    $('#lock-checkout-wrap').style.display = '';
+    $('#lock-qr-img').src = d.order.qrDataUrl || '';
+    $('#lock-pay-amount').textContent = '₹' + Number(d.order.payableAmount || 0).toFixed(2);
+    $('#lock-order-code').textContent = d.order.orderCode || '—';
+    $('#lock-upi-id').textContent = d.order.upiId || '—';
+    $('#lock-upi-link').href = d.order.upiUri || '#';
+    $('#lock-utr-input').value = '';
+    stopLockTimers();
+    updateLockTimer();
+    state.lockTickTimer = setInterval(updateLockTimer, 1000);
+    state.lockPollTimer = setInterval(() => pollLockOrder(), 5000);
+    toast('UPI QR ready — pay exact amount');
+  } catch (err) {
+    toast(err.message || 'Order error', false);
+  }
+}
+
+async function pollLockOrder() {
+  if (!state.lockOrder?.id || !state.lockedTelegramId) return;
+  try {
+    const res = await fetch('/api/credits/orders/' + encodeURIComponent(state.lockOrder.id), {
+      headers: { 'x-miniapp-user': state.lockedTelegramId }, cache: 'no-store',
+    });
+    const d = await res.json();
+    if (d.order?.status === 'paid') {
+      stopLockTimers();
+      toast('Payment verified! Unlocking Web Panel…');
+      await loadSession();
+    } else if (d.order && d.order.status !== 'pending') {
+      cancelLockOrder(false);
+    }
+  } catch {}
+}
+
+async function verifyLockOrder() {
+  if (!state.lockOrder?.id || !state.lockedTelegramId) return;
+  const utr = ($('#lock-utr-input')?.value || '').trim();
+  try {
+    const res = await fetch('/api/credits/orders/' + encodeURIComponent(state.lockOrder.id) + '/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-miniapp-user': state.lockedTelegramId },
+      body: JSON.stringify({ utr }),
+    });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || 'Verification failed');
+    if (d.verified || d.alreadyPaid || d.order?.status === 'paid') {
+      stopLockTimers();
+      toast('Web Panel Access Activated!');
+      await loadSession();
+    } else {
+      toast('Not matched yet in Gmail — wait 30s and retry', false);
+    }
+  } catch (err) {
+    toast(err.message || 'Verify failed', false);
+  }
+}
+
+async function cancelLockOrder(sendReq = true) {
+  const oid = state.lockOrder?.id;
+  stopLockTimers();
+  state.lockOrder = null;
+  const cw = $('#lock-checkout-wrap'), pw = $('#lock-plans-wrap');
+  if (cw) cw.style.display = 'none';
+  if (pw) pw.style.display = '';
+  if (sendReq && oid && state.lockedTelegramId) {
+    fetch('/api/credits/orders/' + encodeURIComponent(oid) + '/cancel', {
+      method: 'POST', headers: { 'x-miniapp-user': state.lockedTelegramId },
+    }).catch(() => {});
+  }
+}
+function copyLockPayable() {
+  const v = state.lockOrder ? Number(state.lockOrder.payableAmount).toFixed(2) : '';
+  if (v) navigator.clipboard?.writeText(v).then(() => toast('Copied ₹' + v));
+}
+function copyLockUpi() {
+  const v = state.lockOrder?.upiId || '';
+  if (v) navigator.clipboard?.writeText(v).then(() => toast('UPI ID copied'));
 }
 
 function promptAdminKey() {
@@ -965,12 +1274,7 @@ async function loadSession() {
       renderSnippet();
       return;
     }
-    showLockScreen('Open this mini app inside Telegram bot @' + BOT_NAME + '<br/>To unlock it you need a valid license from bot.', 0);
-    return;
-  }
-
-  if (!license) {
-    showLockScreen('Locked now. To unlock it you need more credits.<br/>Open Web Panel from bot dashboard to generate a 1 month license.', 0);
+    showLockScreen('Open this mini app inside Telegram bot @' + BOT_NAME + '<br/>or buy a Web Panel Access plan (₹199 Daily / ₹999 Weekly / ₹2,999 Monthly / ₹7,999 Permanent).', 0);
     return;
   }
 
@@ -981,7 +1285,13 @@ async function loadSession() {
       body: JSON.stringify({ initData, license }),
     });
     const d = await res.json();
-    if (!res.ok) throw new Error(d.error || 'Verification failed');
+    if (!res.ok) {
+      if (d.code === 'WEB_PANEL_LOCKED') {
+        showLockScreen(esc(d.error || 'Choose a Web Panel Access plan to unlock.'), Number(d.smsCredits || 0), { telegramId: d.telegramId, plans: d.plans });
+        return;
+      }
+      throw new Error(d.error || 'Verification failed');
+    }
     state.user = d;
     hideLockScreen();
     renderProfile();
@@ -989,8 +1299,9 @@ async function loadSession() {
     loadNumbers();
     loadProfileTasks();
     renderSnippet();
+    loadPaymentsSummary(false);
   } catch (err) {
-    showLockScreen(esc(err.message || 'Locked now. To unlock it you need more credits.'), 0);
+    showLockScreen(esc(err.message || 'Unable to verify Web Panel Access.'), 0);
   }
 }
 
@@ -1935,18 +2246,116 @@ function renderHistory() {
   }).join('') : '<div class="empty">No number history matches this filter.</div>';
 }
 
-// ─── Developer API Hub ───────────────────────────────────────────────────────
+// ─── Developer API Hub (Pay-per-OTP Public API + Key CRUD) ──────────────────
 const ENDPOINTS = [
+  { method: 'GET', path: '/public-api/v1/status', desc: 'Key balance, stats & live pool (x-api-key)', run: 'status' },
+  { method: 'POST', path: '/public-api/v1/numbers/claim', desc: 'Claim online number — FREE until OTP arrives', run: 'claim' },
+  { method: 'GET', path: '/public-api/v1/numbers/:id/sms', desc: 'Poll SMS/OTP (1 credit ONLY on new OTP)', run: 'sms' },
+  { method: 'GET', path: '/public-api/v1/history', desc: 'List API number claims & OTP outcomes', run: 'history' },
+  { method: 'GET', path: '/public-api/v1/numbers/:id', desc: 'Live online status & details for a claim', run: 'live' },
+  { method: 'POST', path: '/public-api/v1/numbers/:id/cancel', desc: 'Cancel unused claim (FREE, no charge)', run: 'cancel' },
+  { method: 'POST', path: '/public-api/v1/numbers/:id/status', desc: 'Mark claim active / used / cancelled', run: '' },
+  { method: 'GET', path: '/api/credits/summary', desc: 'Credit wallet, orders & Web Panel plans', run: '' },
   { method: 'GET', path: '/api/miniapp/overview', desc: 'Fast cached fleet, carrier & panel telemetry', run: 'overview' },
-  { method: 'GET', path: '/api/numbers/stats', desc: 'Device counts and owner saved total', run: 'status' },
-  { method: 'POST', path: '/api/numbers/random', desc: 'Claim one unused online number', run: 'claim' },
-  { method: 'POST', path: '/api/numbers/custom', desc: 'Claim a 1–10 batch of unique numbers', run: '' },
-  { method: 'GET', path: '/api/numbers/:p/:d/sms', desc: 'Live inbox messages for one device', run: 'sms' },
-  { method: 'POST', path: '/api/numbers/sms-batch', desc: 'Merged SMS feed for active batch', run: '' },
-  { method: 'GET', path: '/api/history', desc: 'List owner number history (max 500)', run: 'history' },
-  { method: 'GET', path: '/api/history/:id/live', desc: 'Check live online status for a record', run: '' },
-  { method: 'PATCH', path: '/api/history/:id', desc: 'Save/unsave or mark used/unused', run: '' },
 ];
+
+function syncApiBalanceBadge() {
+  const el = $('#apiCreditBalance');
+  if (el) el.textContent = Number(state.billingSummary?.balance ?? state.user?.smsCredits ?? 0).toLocaleString('en-IN');
+}
+
+async function loadApiKeys() {
+  const box = $('#apiKeysList');
+  if (!box) return;
+  try {
+    const keys = await apiJson('/api/api-keys', { cache: 'no-store' });
+    const list = Array.isArray(keys) ? keys : [];
+    if (!list.length) {
+      box.innerHTML = '<div class="empty-inline">No API keys yet — generate one above to start calling /public-api/v1/*.</div>';
+      return;
+    }
+    box.innerHTML = list.map((k) => (
+      '<div class="api-key-card">' +
+        '<div class="api-key-head">' +
+          '<div><b>' + esc(k.name || 'API Key') + '</b> <small style="font-family:var(--font-mono);color:var(--text-secondary)">' + esc(k.keyPrefix || 'abs_***') + '…</small></div>' +
+          '<span class="pay-status-pill ' + (k.isActive ? 'paid' : 'cancelled') + '">' + (k.isActive ? 'Active' : 'Revoked') + '</span>' +
+        '</div>' +
+        '<div class="api-key-stats">' +
+          '<div><span>Claims</span><b>' + Number(k.totalClaims || 0) + '</b></div>' +
+          '<div><span>OTP Used</span><b style="color:var(--emerald-bright)">' + Number(k.otpUsedCount || 0) + '</b></div>' +
+          '<div><span>Spent</span><b style="color:var(--amber-bright)">' + Number(k.creditsSpent || 0) + ' cr</b></div>' +
+          '<div><span>Active</span><b>' + Number(k.activeCount || 0) + '</b></div>' +
+        '</div>' +
+        '<div class="api-key-actions">' +
+          '<button type="button" class="copy-chip" onclick="toggleApiKeyActive(\'' + esc(k.id) + '\',' + (!k.isActive) + ')">' + (k.isActive ? 'Revoke' : 'Enable') + '</button>' +
+          '<button type="button" class="copy-chip" style="color:#fb7185;border-color:rgba(244,63,94,.35);background:rgba(244,63,94,.08)" onclick="deleteApiKeyItem(\'' + esc(k.id) + '\')">Delete</button>' +
+        '</div>' +
+      '</div>'
+    )).join('');
+  } catch (err) {
+    box.innerHTML = '<div class="empty-inline">' + esc(err.message || 'Could not load API keys') + '</div>';
+  }
+}
+
+async function createApiKey() {
+  const inp = $('#apiKeyNameInput');
+  const btn = $('#apiKeyCreateBtn');
+  const name = (inp?.value || '').trim() || 'My OTP Bot';
+  if (btn) btn.disabled = true;
+  try {
+    const d = await apiJson('/api/api-keys', { method: 'POST', body: JSON.stringify({ name }) });
+    state.lastCreatedApiKey = d.apiKey || '';
+    $('#apiSecretValue').textContent = state.lastCreatedApiKey;
+    $('#apiSecretReveal').classList.add('show');
+    if (inp) inp.value = '';
+    toast('API key generated — copy it now!');
+    await loadApiKeys();
+  } catch (err) {
+    toast(err.message || 'Key creation failed', false);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function copyNewApiSecret() {
+  if (!state.lastCreatedApiKey) return;
+  navigator.clipboard?.writeText(state.lastCreatedApiKey).then(() => toast('Secret API key copied'));
+}
+
+function useNewApiSecretInConsole() {
+  if (!state.lastCreatedApiKey) return;
+  state.publicApiKey = state.lastCreatedApiKey;
+  localStorage.setItem('miniappPublicApiKey', state.publicApiKey);
+  const inp = $('#publicApiKeyInput');
+  if (inp) inp.value = state.publicApiKey;
+  renderSnippet();
+  toast('Loaded key into Console & Snippets');
+}
+
+function savePublicApiKey() {
+  const val = ($('#publicApiKeyInput')?.value || '').trim();
+  state.publicApiKey = val;
+  localStorage.setItem('miniappPublicApiKey', val);
+  renderSnippet();
+  toast(val ? 'Public API key saved in browser' : 'Public API key cleared');
+}
+
+async function toggleApiKeyActive(id, isActive) {
+  try {
+    await apiJson('/api/api-keys/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ isActive }) });
+    toast(isActive ? 'API key enabled' : 'API key revoked');
+    loadApiKeys();
+  } catch (err) { toast(err.message || 'Update failed', false); }
+}
+
+async function deleteApiKeyItem(id) {
+  if (!confirm('Delete this API key permanently?')) return;
+  try {
+    await apiJson('/api/api-keys/' + encodeURIComponent(id), { method: 'DELETE' });
+    toast('API key deleted');
+    loadApiKeys();
+  } catch (err) { toast(err.message || 'Delete failed', false); }
+}
 
 function renderEndpointMatrix() {
   const box = $('#endpointMatrix');
@@ -1962,17 +2371,33 @@ function renderEndpointMatrix() {
 
 function buildSnippet(lang) {
   const origin = window.location.origin;
-  const uid = String(state.user?.telegramId || 'YOUR_TG_ID');
+  const key = state.publicApiKey || 'abs_YOUR_API_KEY';
   if (lang === 'curl') {
-    return `curl -sS -X POST "${origin}/api/numbers/random" \\\n  -H "Content-Type: application/json" \\\n  -H "x-miniapp-user: ${uid}" \\\n  -d '{"carrier":"all","otpVerify":true,"otpWindowMinutes":120}'`;
+    return 'curl -sS -H "x-api-key: ' + key + '" "' + origin + '/public-api/v1/status"\n\n' +
+      'curl -sS -X POST "' + origin + '/public-api/v1/numbers/claim" \\\n' +
+      '  -H "Content-Type: application/json" -H "x-api-key: ' + key + '" \\\n' +
+      '  -d \'{"carrier":"all"}\'\n\n' +
+      'curl -sS -H "x-api-key: ' + key + '" "' + origin + '/public-api/v1/numbers/ACCESS_ID/sms"';
   }
   if (lang === 'js') {
-    return `const res = await fetch("${origin}/api/numbers/random", {\n  method: "POST",\n  headers: {\n    "Content-Type": "application/json",\n    "x-miniapp-user": "${uid}",\n  },\n  body: JSON.stringify({ carrier: "all", otpVerify: true, otpWindowMinutes: 120 }),\n});\nconst number = await res.json();\nconsole.log(number.phoneNumber, number.panelName);`;
+    return 'const BASE = "' + origin + '/public-api/v1";\n' +
+      'const headers = { "x-api-key": "' + key + '", "Content-Type": "application/json" };\n\n' +
+      'const claim = await fetch(BASE + "/numbers/claim", {\n' +
+      '  method: "POST", headers, body: JSON.stringify({ carrier: "all" })\n' +
+      '}).then(r => r.json());\n' +
+      'const sms = await fetch(BASE + "/numbers/" + claim.accessId + "/sms", { headers }).then(r => r.json());\n' +
+      'console.log(claim.phoneNumber, sms);';
   }
   if (lang === 'py') {
-    return `import requests\n\nr = requests.post(\n    "${origin}/api/numbers/random",\n    headers={"x-miniapp-user": "${uid}"},\n    json={"carrier": "all", "otpVerify": True, "otpWindowMinutes": 120},\n    timeout=15,\n)\nprint(r.json())`;
+    return 'import requests\n\n' +
+      'BASE = "' + origin + '/public-api/v1"\n' +
+      'H = {"x-api-key": "' + key + '"}\n\n' +
+      'print(requests.get(f"{BASE}/status", headers=H).json())\n' +
+      'claim = requests.post(f"{BASE}/numbers/claim", json={"carrier": "all"}, headers=H).json()\n' +
+      'sms = requests.get(f"{BASE}/numbers/{claim[\'accessId\']}/sms", headers=H).json()\n' +
+      'print(sms)';
   }
-  return `req, _ := http.NewRequest("POST", "${origin}/api/numbers/random",\n  strings.NewReader(\`{"carrier":"all","otpVerify":true,"otpWindowMinutes":120}\`))\nreq.Header.Set("Content-Type", "application/json")\nreq.Header.Set("x-miniapp-user", "${uid}")\nresp, err := http.DefaultClient.Do(req)`;
+  return 'package main\n\nimport (\n  "fmt"\n  "io"\n  "net/http"\n)\n\nfunc main() {\n  req, _ := http.NewRequest("GET", "' + origin + '/public-api/v1/status", nil)\n  req.Header.Set("x-api-key", "' + key + '")\n  resp, _ := http.DefaultClient.Do(req)\n  defer resp.Body.Close()\n  b, _ := io.ReadAll(resp.Body)\n  fmt.Println(string(b))\n}';
 }
 
 function renderSnippet() {
@@ -1992,6 +2417,18 @@ function copyConsoleOutput() {
   navigator.clipboard?.writeText(el.innerText || el.textContent || '')
     .then(() => { flashCopyBtn($('#copyConsoleBtn'), 'Copy log'); toast('Console log copied'); })
     .catch(() => toast('Copy failed', false));
+}
+
+async function pubApiJson(path, opts = {}) {
+  const k = state.publicApiKey || ($('#publicApiKeyInput')?.value || '').trim();
+  if (!k) throw new Error('Set an API key first using the input above or: key abs_...');
+  const res = await fetch(path, {
+    ...opts,
+    headers: { 'x-api-key': k, ...(opts.body ? { 'Content-Type': 'application/json' } : {}), ...(opts.headers || {}) },
+  });
+  const data = await res.json().catch(() => ({ error: 'HTTP ' + res.status }));
+  if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
 }
 
 async function quickConsole(rawCmd) {
@@ -2023,33 +2460,271 @@ async function quickConsole(rawCmd) {
     const lat = $('#consoleLatency');
     if (lat && ms !== null) lat.textContent = (ok ? '200 OK · ' : 'ERR · ') + ms + 'ms';
   };
+  if (cmd === 'key') {
+    if (!arg) return printJson({ error: 'Usage: key abs_...' }, false);
+    state.publicApiKey = arg;
+    localStorage.setItem('miniappPublicApiKey', arg);
+    const ki = $('#publicApiKeyInput'); if (ki) ki.value = arg;
+    renderSnippet();
+    return printJson({ ok: true, keyPrefix: arg.slice(0, 12) }, true);
+  }
   if (cmd === 'help') {
-    return printJson({ commands: ['overview', 'status', 'claim [all|jio|airtel|vi|bsnl]', 'sms', 'history', 'clear'] }, true);
+    return printJson({ commands: ['key abs_...', 'status', 'claim [carrier]', 'sms <accessId>', 'history [status]', 'live <accessId>', 'cancel <accessId>', 'used <accessId>', 'overview', 'clear'] }, true);
   }
   const t0 = performance.now();
   try {
     if (cmd === 'overview') {
-      const d = await apiJson('/api/miniapp/overview');
-      printJson(d, true, Math.round(performance.now() - t0));
+      printJson(await apiJson('/api/miniapp/overview'), true, Math.round(performance.now() - t0));
     } else if (cmd === 'status') {
-      const d = await apiJson('/api/numbers/stats');
-      printJson(d, true, Math.round(performance.now() - t0));
+      printJson(await pubApiJson('/public-api/v1/status'), true, Math.round(performance.now() - t0));
     } else if (cmd === 'claim') {
-      const d = await apiJson('/api/numbers/random', { method: 'POST', body: JSON.stringify({ carrier: arg || 'all', otpVerify: state.otpVerifyEnabled, otpWindowMinutes: state.otpWindowMinutes }) });
-      printJson(d, true, Math.round(performance.now() - t0));
-    } else if (cmd === 'history') {
-      const d = await apiJson('/api/history');
-      printJson({ count: d.length, items: d.slice(0, 5) }, true, Math.round(performance.now() - t0));
+      printJson(await pubApiJson('/public-api/v1/numbers/claim', { method: 'POST', body: JSON.stringify({ carrier: arg || 'all' }) }), true, Math.round(performance.now() - t0));
     } else if (cmd === 'sms') {
-      if (!state.current) return printJson({ error: 'Claim a number first to fetch live SMS.' }, false);
-      const d = await apiJson('/api/numbers/' + state.current.panelId + '/' + state.current.deviceId + '/sms');
-      printJson(d, true, Math.round(performance.now() - t0));
+      if (!arg) return printJson({ error: 'Usage: sms <accessId>' }, false);
+      printJson(await pubApiJson('/public-api/v1/numbers/' + encodeURIComponent(arg) + '/sms'), true, Math.round(performance.now() - t0));
+    } else if (cmd === 'history') {
+      printJson(await pubApiJson('/public-api/v1/history' + (arg ? '?status=' + encodeURIComponent(arg) : '')), true, Math.round(performance.now() - t0));
+    } else if (cmd === 'live') {
+      if (!arg) return printJson({ error: 'Usage: live <accessId>' }, false);
+      printJson(await pubApiJson('/public-api/v1/numbers/' + encodeURIComponent(arg)), true, Math.round(performance.now() - t0));
+    } else if (cmd === 'cancel') {
+      if (!arg) return printJson({ error: 'Usage: cancel <accessId>' }, false);
+      printJson(await pubApiJson('/public-api/v1/numbers/' + encodeURIComponent(arg) + '/cancel', { method: 'POST' }), true, Math.round(performance.now() - t0));
+    } else if (cmd === 'used') {
+      if (!arg) return printJson({ error: 'Usage: used <accessId>' }, false);
+      printJson(await pubApiJson('/public-api/v1/numbers/' + encodeURIComponent(arg) + '/status', { method: 'POST', body: JSON.stringify({ status: 'used' }) }), true, Math.round(performance.now() - t0));
     } else {
       printJson({ error: 'Unknown command. Type "help".' }, false);
     }
   } catch (e) {
     printJson({ error: e.message }, false, Math.round(performance.now() - t0));
   }
+}
+
+// ─── Payments, Credits & Web Panel Access ────────────────────────────────────
+function stopPaymentPolling() {
+  if (state.payPollTimer) { clearInterval(state.payPollTimer); state.payPollTimer = null; }
+  if (state.payTickTimer) { clearInterval(state.payTickTimer); state.payTickTimer = null; }
+}
+
+function setPaymentsMode(mode) {
+  state.paymentsMode = mode === 'web_panel' ? 'web_panel' : 'credits';
+  $('#payTabCredits')?.classList.toggle('active', state.paymentsMode === 'credits');
+  $('#payTabPlans')?.classList.toggle('active', state.paymentsMode === 'web_panel');
+  const cp = $('#payCreditsPanel'), pp = $('#payPlansPanel');
+  if (cp) cp.style.display = state.paymentsMode === 'credits' ? '' : 'none';
+  if (pp) pp.style.display = state.paymentsMode === 'web_panel' ? '' : 'none';
+}
+
+function updateCheckoutTimer() {
+  const el = $('#chkTimer');
+  if (!el || !state.activeOrder?.expiresAt) return;
+  const ms = Math.max(0, Date.parse(state.activeOrder.expiresAt) - Date.now());
+  const sec = Math.floor(ms / 1000);
+  el.textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+  if (ms === 0) { stopPaymentPolling(); el.textContent = 'EXPIRED'; }
+}
+
+function renderActiveCheckout(order, config) {
+  const box = $('#payActiveCheckout');
+  if (!box) return;
+  state.activeOrder = order && order.status === 'pending' ? order : null;
+  if (!state.activeOrder) {
+    box.style.display = 'none';
+    stopPaymentPolling();
+    return;
+  }
+  box.style.display = '';
+  const o = state.activeOrder;
+  $('#chkTitle').textContent = o.orderType === 'web_panel' ? ('Activate ' + o.packLabel) : ('Buy ' + o.credits + ' Credits');
+  $('#chkSubtitle').textContent = o.orderType === 'web_panel' ? (o.permanent ? 'Lifetime Unlimited Pass' : (o.durationDays + ' day(s) access')) : ('₹' + o.baseRupees + ' pack' + (o.bonusCredits > 0 ? (' (+' + o.bonusCredits + ' bonus)') : ''));
+  $('#chkQrImg').src = o.qrDataUrl || '';
+  $('#chkQrMode').textContent = o.qrMode === 'static' ? 'Pay exact ₹' + Number(o.payableAmount).toFixed(2) : 'Dynamic Amount QR';
+  $('#chkPayable').textContent = '₹' + Number(o.payableAmount || 0).toFixed(2);
+  $('#chkOrderCode').textContent = o.orderCode || '—';
+  $('#chkUpiId').textContent = o.upiId || '—';
+  $('#chkUpiDeepLink').href = o.upiUri || '#';
+  const sup = $('#chkSupportLink');
+  if (sup && config?.supportUrl) {
+    sup.href = config.supportUrl;
+    sup.textContent = 'Support ' + (config.supportTelegram || '@indiaAicoder');
+  }
+  stopPaymentPolling();
+  updateCheckoutTimer();
+  state.payTickTimer = setInterval(updateCheckoutTimer, 1000);
+  if (state.page === 'payments') {
+    state.payPollTimer = setInterval(() => pollActiveOrder(), 5000);
+  }
+}
+
+async function pollActiveOrder() {
+  if (!state.activeOrder?.id || state.page !== 'payments') return;
+  try {
+    const d = await apiJson('/api/credits/orders/' + encodeURIComponent(state.activeOrder.id), { cache: 'no-store' });
+    if (d.order?.status === 'paid') {
+      stopPaymentPolling();
+      toast('Payment verified! Account updated.');
+      await loadPaymentsSummary(false);
+    } else if (d.order && d.order.status !== 'pending') {
+      renderActiveCheckout(null);
+      await loadPaymentsSummary(false);
+    }
+  } catch {}
+}
+
+function renderPaymentsSummary(sum) {
+  state.billingSummary = sum;
+  const bal = Number(sum.balance || 0);
+  const balEl = $('#payBalanceVal'); if (balEl) balEl.textContent = bal.toLocaleString('en-IN');
+  const hcp = $('#head-credits-pill'); if (hcp) hcp.textContent = bal.toLocaleString('en-IN') + ' cr';
+  if (state.user) {
+    state.user.smsCredits = bal;
+    if (sum.webPanelExpiresAt) {
+      state.user.webPanelExpiresAt = sum.webPanelExpiresAt;
+      state.user.licenseExpiresAt = sum.webPanelExpiresAt;
+      state.user.isPermanent = Boolean(sum.webPanelPermanent);
+      state.user.canOpenWebPanel = Boolean(sum.webPanelActive);
+    }
+    renderProfile();
+  }
+  syncApiBalanceBadge();
+
+  const accEl = $('#payAccessStatus');
+  if (accEl) {
+    if (sum.webPanelPermanent) accEl.textContent = 'PERMANENT / LIFETIME';
+    else if (sum.webPanelActive && sum.webPanelExpiresAt) {
+      const days = Math.max(1, Math.ceil((Date.parse(sum.webPanelExpiresAt) - Date.now()) / 86400000));
+      accEl.textContent = 'Active · ' + new Date(sum.webPanelExpiresAt).toLocaleDateString('en-IN') + ' (' + days + 'd left)';
+    } else accEl.textContent = 'Locked — choose a plan';
+  }
+
+  const packs = Array.isArray(sum.config?.packs) ? sum.config.packs : [];
+  const packsGrid = $('#payPacksGrid');
+  if (packsGrid) {
+    packsGrid.innerHTML = packs.map((p) => (
+      '<button type="button" class="pay-pack-card" onclick="createPackOrder(\'' + esc(p.id) + '\')">' +
+        '<span class="pay-badge">' + esc(p.badge || (p.bonus > 0 ? ('+' + p.bonus + ' BONUS') : 'PACK')) + '</span>' +
+        '<span class="pay-card-title">' + esc(p.label || (p.credits + ' Credits')) + '</span>' +
+        '<span class="pay-card-price">₹' + Number(p.rupees || 0).toLocaleString('en-IN') + '</span>' +
+        '<span class="pay-card-sub">' + Number(p.credits || 0).toLocaleString('en-IN') + ' credits</span>' +
+      '</button>'
+    )).join('');
+  }
+
+  const plans = Array.isArray(sum.plans) ? sum.plans : FALLBACK_WP_PLANS;
+  const plansGrid = $('#payPlansGrid');
+  if (plansGrid) {
+    plansGrid.innerHTML = plans.map((p) => (
+      '<button type="button" class="pay-plan-card' + (p.permanent ? ' lifetime' : (p.id === 'wp_monthly' ? ' popular' : '')) + '" onclick="createPlanOrder(\'' + esc(p.id) + '\')">' +
+        '<span class="pay-badge">' + esc(p.badge || (p.permanent ? 'LIFETIME' : (p.durationDays + ' DAYS'))) + '</span>' +
+        '<span class="pay-card-title">' + esc(p.label) + '</span>' +
+        '<span class="pay-card-price">₹' + Number(p.rupees || 0).toLocaleString('en-IN') + '</span>' +
+        '<span class="pay-card-sub">' + esc(p.subtitle || '') + '</span>' +
+      '</button>'
+    )).join('');
+  }
+
+  renderActiveCheckout(sum.activeOrder, sum.config);
+
+  const orders = Array.isArray(sum.orders) ? sum.orders : [];
+  const oc = $('#payOrdersCount'); if (oc) oc.textContent = String(orders.length);
+  const ol = $('#payOrdersList');
+  if (ol) {
+    ol.innerHTML = orders.length ? orders.map((o) => (
+      '<div class="pay-row">' +
+        '<div class="pay-row-main"><b>' + esc(o.packLabel || o.orderCode) + '</b><small>' + esc(o.orderCode) + ' · ' + (o.orderType === 'web_panel' ? 'WEB PANEL' : (o.credits + ' CR')) + '</small></div>' +
+        '<div class="pay-row-right"><b>₹' + Number(o.payableAmount || 0).toFixed(2) + '</b><span class="pay-status-pill ' + esc(o.status) + '">' + esc(o.status) + '</span></div>' +
+      '</div>'
+    )).join('') : '<div class="empty-inline">No payment orders yet.</div>';
+  }
+
+  const txs = Array.isArray(sum.transactions) ? sum.transactions : [];
+  const tc = $('#payTxCount'); if (tc) tc.textContent = String(txs.length);
+  const tl = $('#payTxList');
+  if (tl) {
+    tl.innerHTML = txs.length ? txs.map((t) => {
+      const delta = Number(t.delta || 0);
+      return '<div class="pay-row">' +
+        '<div class="pay-row-main"><b>' + esc(t.note || t.kind || 'Credit update') + '</b><small>' + (t.createdAt ? new Date(t.createdAt).toLocaleString('en-IN') : '') + '</small></div>' +
+        '<div class="pay-row-right ' + (delta < 0 ? 'debit' : '') + '"><b>' + (delta > 0 ? '+' : '') + delta + ' cr</b><small style="color:var(--text-secondary);font-size:10px">Bal: ' + Number(t.balanceAfter ?? 0) + '</small></div>' +
+      '</div>';
+    }).join('') : '<div class="empty-inline">No credit transactions yet.</div>';
+  }
+}
+
+async function loadPaymentsSummary(manual = false) {
+  try {
+    const sum = await apiJson('/api/credits/summary', { cache: 'no-store' });
+    renderPaymentsSummary(sum);
+    if (manual) toast('Wallet & orders synced');
+  } catch (err) {
+    if (manual) toast(err.message || 'Could not load payments', false);
+  }
+}
+
+async function createPackOrder(packId) {
+  try {
+    const d = await apiJson('/api/credits/orders', { method: 'POST', body: JSON.stringify({ orderType: 'credits', packId }) });
+    renderActiveCheckout(d.order, d.config);
+    $('#payActiveCheckout')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    toast('UPI QR ready — pay exact amount');
+    loadPaymentsSummary(false);
+  } catch (err) { toast(err.message || 'Order failed', false); }
+}
+
+async function createCustomCreditOrder() {
+  const amt = Number($('#payCustomAmount')?.value || 0);
+  if (!Number.isFinite(amt) || amt < 10) return toast('Enter at least ₹10', false);
+  const btn = $('#payCustomBtn'); if (btn) btn.disabled = true;
+  try {
+    const d = await apiJson('/api/credits/orders', { method: 'POST', body: JSON.stringify({ orderType: 'credits', customRupees: Math.round(amt) }) });
+    renderActiveCheckout(d.order, d.config);
+    $('#payCustomAmount').value = '';
+    toast('UPI QR generated for ₹' + Number(d.order.payableAmount).toFixed(2));
+    loadPaymentsSummary(false);
+  } catch (err) { toast(err.message || 'Order failed', false); } finally { if (btn) btn.disabled = false; }
+}
+
+async function createPlanOrder(planId) {
+  try {
+    const d = await apiJson('/api/credits/orders', { method: 'POST', body: JSON.stringify({ orderType: 'web_panel', planId }) });
+    renderActiveCheckout(d.order, d.config);
+    $('#payActiveCheckout')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    toast('UPI QR ready — pay exact amount');
+    loadPaymentsSummary(false);
+  } catch (err) { toast(err.message || 'Order failed', false); }
+}
+
+async function verifyActiveOrder() {
+  if (!state.activeOrder?.id) return;
+  const utr = ($('#chkUtrInput')?.value || '').trim();
+  const btn = $('#chkVerifyBtn'); if (btn) btn.disabled = true;
+  try {
+    const d = await apiJson('/api/credits/orders/' + encodeURIComponent(state.activeOrder.id) + '/verify', { method: 'POST', body: JSON.stringify({ utr }) });
+    if (d.verified || d.alreadyPaid || d.order?.status === 'paid') {
+      toast('Payment verified! Account updated.');
+      $('#chkUtrInput').value = '';
+      await loadPaymentsSummary(false);
+    } else {
+      toast('Not matched yet in Gmail — wait 30s and retry', false);
+    }
+  } catch (err) { toast(err.message || 'Verify failed', false); } finally { if (btn) btn.disabled = false; }
+}
+
+async function cancelActiveOrder() {
+  if (!state.activeOrder?.id) return;
+  try {
+    await apiJson('/api/credits/orders/' + encodeURIComponent(state.activeOrder.id) + '/cancel', { method: 'POST' });
+    renderActiveCheckout(null);
+    toast('Order cancelled');
+    loadPaymentsSummary(false);
+  } catch (err) { toast(err.message || 'Cancel failed', false); }
+}
+
+function copyCheckoutField(which) {
+  const o = state.activeOrder; if (!o) return;
+  const val = which === 'payable' ? Number(o.payableAmount).toFixed(2) : which === 'code' ? o.orderCode : o.upiId;
+  if (val) navigator.clipboard?.writeText(String(val)).then(() => toast('Copied ' + val));
 }
 
 // ─── Profile & Obsidian Pass ─────────────────────────────────────────────────
@@ -2071,21 +2746,29 @@ function renderProfile() {
   $('#profRefCode').textContent = refCode;
   $('#profRefLink').textContent = refLink;
 
-  if (u.licenseExpiresAt) {
-    const exp = new Date(u.licenseExpiresAt);
-    const daysLeft = Math.max(0, Math.ceil((exp.getTime() - Date.now()) / 86400000));
-    const barPct = Math.max(4, Math.min(100, Math.round((daysLeft / 30) * 100)));
-    $('#profExpiresDate').textContent = 'Until ' + exp.toLocaleDateString();
-    $('#profExpiryBadge').textContent = daysLeft + ' day' + (daysLeft === 1 ? '' : 's');
-    $('#profDaysLeftLabel').textContent = daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' left';
-    $('#profProgressBar').style.width = barPct + '%';
+  if (u.licenseExpiresAt || u.isPermanent) {
+    const exp = u.licenseExpiresAt ? new Date(u.licenseExpiresAt) : null;
+    const isPerm = Boolean(u.isPermanent) || Boolean(exp && exp.getUTCFullYear() >= 2090);
+    if (isPerm) {
+      $('#profExpiresDate').textContent = 'Never expires';
+      $('#profExpiryBadge').textContent = 'PERMANENT';
+      $('#profDaysLeftLabel').textContent = 'Lifetime Unlimited Pass';
+      $('#profProgressBar').style.width = '100%';
+    } else if (exp) {
+      const daysLeft = Math.max(0, Math.ceil((exp.getTime() - Date.now()) / 86400000));
+      const barPct = Math.max(4, Math.min(100, Math.round((daysLeft / 30) * 100)));
+      $('#profExpiresDate').textContent = 'Until ' + exp.toLocaleDateString('en-IN');
+      $('#profExpiryBadge').textContent = daysLeft + ' day' + (daysLeft === 1 ? '' : 's');
+      $('#profDaysLeftLabel').textContent = daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' left';
+      $('#profProgressBar').style.width = barPct + '%';
+    }
   }
 
   const capBox = $('#profCapabilities');
   if (capBox) {
     const caps = [
       ['Get Numbers', Boolean(u.canGetNumber ?? cr >= 5)],
-      ['Web Panel', Boolean(u.canOpenWebPanel ?? cr >= 1000)],
+      ['Web Panel', Boolean(u.canOpenWebPanel)],
       ['Send SMS', Boolean(u.sendSmsUnlocked)],
     ];
     capBox.innerHTML = caps.map(([name, on]) => '<div class="cap-tile ' + (on ? 'active' : '') + '"><span>' + name + '</span><b>' + (on ? 'Unlocked' : 'Locked') + '</b></div>').join('');
@@ -2132,6 +2815,11 @@ Object.assign(window, {
   quickBatchFromHome, triggerPresetSingle, triggerPresetBatch,
   toggleOtpModeQuick, toggleSmsPolling, toggleSmsOtpOnly,
   loadHomeOverview, loadProfileTasks, copyTgId, copyReferralLink, shareReferralLink,
+  loadApiKeys, createApiKey, copyNewApiSecret, useNewApiSecretInConsole, savePublicApiKey,
+  toggleApiKeyActive, deleteApiKeyItem,
+  setPaymentsMode, loadPaymentsSummary, createPackOrder, createCustomCreditOrder,
+  createPlanOrder, verifyActiveOrder, cancelActiveOrder, copyCheckoutField,
+  startLockPlanOrder, verifyLockOrder, cancelLockOrder, copyLockPayable, copyLockUpi,
 });
 
 // ─── Event Listeners ─────────────────────────────────────────────────────────
@@ -2433,6 +3121,7 @@ const MINI_CMDK = [
   { label: 'Numbers Room (Get / Batch)', meta: 'Page', run: () => setPage('numbers') },
   { label: 'Number History', meta: 'Page', run: () => setPage('history') },
   { label: 'Developer API Hub', meta: 'Page', run: () => setPage('apiAccess') },
+  { label: 'Payments & Web Panel Plans', meta: 'Page', run: () => setPage('payments') },
   { label: 'Profile & Obsidian Pass', meta: 'Page', run: () => setPage('profile') },
   { label: 'Get Online Number', meta: 'Action', run: () => { setPage('numbers'); $('#getNumber')?.click(); } },
   { label: 'Refresh Live Overview', meta: 'Action', run: () => loadHomeOverview(true) },

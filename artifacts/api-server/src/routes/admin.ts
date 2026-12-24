@@ -22,7 +22,7 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
   );
 }
 
-function isAuthed(req: Request): boolean {
+export function isAuthed(req: Request): boolean {
   const cookies = parseCookies(req.headers.cookie);
   const tok = cookies[SESSION_COOKIE];
   return !!tok && SESSIONS.has(tok);
@@ -33,6 +33,14 @@ function setSessionCookie(res: Response, token: string) {
     "Set-Cookie",
     `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE}`
   );
+}
+
+export function adminOnly(req: Request, res: Response, next: () => void): void {
+  if (!isAuthed(req)) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  next();
 }
 
 function clearSessionCookie(res: Response) {
@@ -950,6 +958,148 @@ tbody tr:hover{background:rgba(148,163,184,.045)}
   .logout-btn{width:36px;padding:0;justify-content:center}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}#stars,.aurora-bg{display:none!important}}
+/* ─── v3 Pro Suite: Upgraded Admin Number, API Hub & Payments ─── */
+.an-kpi-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.an-kpi{
+  background:rgba(13,20,34,.72);border:1px solid var(--border);border-radius:12px;
+  padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0;
+}
+.an-kpi span{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:700}
+.an-kpi b{font-family:var(--mono);font-size:20px;line-height:1.1;color:var(--text)}
+.an-kpi.ok b{color:var(--c)}
+.an-kpi.off b{color:var(--red)}
+.an-kpi.sav b{color:var(--warn)}
+.an-ctrl-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.an-mode-pill{
+  display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
+  border:1px solid rgba(16,185,129,.35);background:rgba(16,185,129,.12);color:var(--c);
+  font-size:11.5px;font-weight:700;cursor:pointer;transition:all 150ms ease;
+}
+.an-mode-pill.fast{border-color:rgba(56,189,248,.4);background:rgba(56,189,248,.12);color:var(--c2)}
+.an-mode-pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.an-pills{display:flex;flex-wrap:wrap;gap:6px}
+.an-pill{
+  padding:5px 11px;border-radius:999px;border:1px solid var(--border-strong);
+  background:rgba(15,23,42,.65);color:var(--dim);font-size:11.5px;font-weight:700;cursor:pointer;
+}
+.an-pill:hover{color:var(--text);border-color:var(--c)}
+.an-pill.active{background:rgba(16,185,129,.16);border-color:var(--c);color:var(--c)}
+.an-gen-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.an-btn-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:12px}
+.an-batch-group{display:flex;gap:8px;align-items:stretch}
+.an-batch-group select{width:74px;flex:0 0 74px}
+.an-batch-group .btn{flex:1;min-width:0}
+.an-vault-stage{
+  display:none;align-items:center;gap:16px;padding:16px;border-radius:14px;margin-bottom:12px;
+  border:1px solid rgba(56,189,248,.35);
+  background:linear-gradient(135deg,rgba(6,24,42,.92),rgba(10,36,48,.86));
+  box-shadow:0 0 28px rgba(16,185,129,.1);
+}
+.an-vault-stage.active{display:flex}
+.an-cube-scene{width:62px;height:62px;flex:0 0 62px;perspective:260px;display:grid;place-items:center}
+.an-cube{width:38px;height:38px;position:relative;transform-style:preserve-3d;animation:anCubeSpin 3.4s linear infinite}
+.an-cube span{
+  position:absolute;inset:0;border:1.5px solid rgba(52,211,153,.85);
+  background:rgba(16,185,129,.12);box-shadow:inset 0 0 10px rgba(56,189,248,.35);
+  display:grid;place-items:center;font-family:var(--mono);font-size:8px;font-weight:700;color:#d1fae5;
+}
+.an-cube span:nth-child(1){transform:translateZ(19px)}
+.an-cube span:nth-child(2){transform:rotateY(180deg) translateZ(19px)}
+.an-cube span:nth-child(3){transform:rotateY(90deg) translateZ(19px)}
+.an-cube span:nth-child(4){transform:rotateY(-90deg) translateZ(19px)}
+.an-cube span:nth-child(5){transform:rotateX(90deg) translateZ(19px)}
+.an-cube span:nth-child(6){transform:rotateX(-90deg) translateZ(19px)}
+@keyframes anCubeSpin{from{transform:rotateX(18deg) rotateY(0deg)}to{transform:rotateX(18deg) rotateY(360deg)}}
+.an-vault-body{flex:1;min-width:0}
+.an-vault-title{font-family:var(--mono);font-size:13px;font-weight:700;color:#34d399;letter-spacing:.04em}
+.an-vault-sub{font-size:12px;color:var(--dim);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.an-vault-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:8px}
+.an-vault-bar>i{display:block;height:100%;width:18%;background:linear-gradient(90deg,#10b981,#38bdf8);transition:width 240ms ease}
+.an-vault-steps{display:flex;gap:10px;margin-top:7px;font-size:10.5px;color:var(--dim);font-family:var(--mono);flex-wrap:wrap}
+.an-vault-steps .on{color:#34d399}
+.an-deck{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.an-deck-chip{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:10px;
+  border:1px solid var(--border-strong);background:var(--surface);color:var(--text);
+  font-family:var(--mono);font-size:11.5px;cursor:pointer;
+}
+.an-deck-chip.active{border-color:var(--c);background:rgba(16,185,129,.16);color:#6ee7b7}
+.an-deck-chip small{color:var(--dim);font-size:10px}
+.an-hero-num{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 16px;border-radius:12px;border:1px solid var(--border-accent);
+  background:linear-gradient(135deg,rgba(16,185,129,.08),rgba(56,189,248,.05));
+}
+.an-hero-phone{font-family:var(--mono);font-size:clamp(20px,3vw,26px);font-weight:800;color:#6ee7b7;letter-spacing:.03em;word-break:break-all}
+.an-hero-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.an-otp-spot{
+  display:none;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 15px;border-radius:12px;margin-bottom:10px;
+  border:1px solid rgba(52,211,153,.45);
+  background:linear-gradient(135deg,rgba(16,185,129,.16),rgba(14,165,233,.09));
+}
+.an-otp-spot.show{display:flex}
+.an-otp-code{font-family:var(--mono);font-size:22px;font-weight:800;letter-spacing:.12em;color:#d1fae5}
+.an-sms-item{
+  display:flex;gap:10px;padding:11px 12px;border-radius:10px;
+  border:1px solid var(--border);background:rgba(13,20,34,.6);margin-bottom:8px;
+}
+.an-sms-item.otp{border-color:rgba(52,211,153,.35);background:rgba(16,185,129,.06)}
+.an-sms-item.app-hit{box-shadow:inset 3px 0 0 #38bdf8}
+.an-avatar{
+  width:34px;height:34px;flex:0 0 34px;border-radius:9px;display:grid;place-items:center;
+  font-family:var(--mono);font-size:12px;font-weight:800;
+  background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.3);color:#7dd3fc;
+}
+.an-sms-main{flex:1;min-width:0}
+.an-sms-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin-bottom:4px;font-size:11.5px}
+.an-sms-sender{font-weight:700;color:var(--text)}
+.an-sms-text{font-size:12.5px;color:#cbd5e1;line-height:1.45;word-break:break-word;white-space:pre-wrap}
+.an-sms-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
+.an-repeat-pills{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.an-fwd-grid{display:grid;grid-template-columns:minmax(0,1fr) 110px auto auto;gap:8px;align-items:end}
+.api-secret-box{
+  display:none;margin-top:12px;padding:12px 14px;border-radius:10px;
+  border:1px solid rgba(251,191,36,.45);background:rgba(251,191,36,.08);
+}
+.api-secret-box.show{display:block}
+.api-secret-val{font-family:var(--mono);font-size:13px;word-break:break-all;color:#fde68a;margin:6px 0}
+.console-out{
+  background:#070d16;border:1px solid var(--border);border-radius:10px;padding:12px;
+  font-family:var(--mono);font-size:11.5px;color:#cbd5e1;max-height:320px;overflow:auto;
+  white-space:pre-wrap;word-break:break-word;margin-top:10px;
+}
+.doc-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.doc-pre{
+  background:#070d16;border:1px solid var(--border);border-radius:10px;padding:14px;
+  font-family:var(--mono);font-size:11.5px;color:#a7f3d0;overflow:auto;white-space:pre;line-height:1.5;
+}
+.pay-plan-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+.pay-plan-tile{
+  border:1px solid var(--border-strong);border-radius:12px;padding:12px;background:rgba(13,20,34,.72);
+}
+.pay-plan-tile b{display:block;font-size:13px;color:var(--text)}
+.pay-plan-tile .price{font-family:var(--mono);font-size:19px;font-weight:800;color:var(--c);margin:4px 0}
+.pay-plan-tile small{color:var(--dim);font-size:11px}
+.qr-preview-box{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}
+.qr-preview-box img{width:84px;height:84px;border-radius:8px;border:1px solid var(--border-strong);background:#fff;padding:4px}
+.an-live-dot{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-family:var(--mono);color:var(--dim)}
+.an-live-dot.on{color:var(--c)}
+.an-live-dot i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.v3-switch{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;color:var(--text)}
+.v3-switch input{width:17px;height:17px;accent-color:#10b981}
+@media(max-width:960px){
+  .an-kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pay-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .an-fwd-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+@media(max-width:600px){
+  .an-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .an-gen-grid,.an-btn-row,.pay-plan-grid{grid-template-columns:1fr}
+  .an-fwd-grid{grid-template-columns:1fr}
+  .an-vault-stage.active{flex-direction:column;align-items:flex-start}
+}
+
 </style>
 </head>
 <body>
@@ -1004,6 +1154,8 @@ tbody tr:hover{background:rgba(148,163,184,.045)}
     <div class="nav-item" data-tab="history" role="button" tabindex="0"><div class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/><path d="M12 7v5l3 2"/></svg></div><span class="nav-label">Number History</span></div>
     <div class="nav-divider" aria-hidden="true"></div>
     <div class="nav-item" data-tab="users" role="button" tabindex="0"><div class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div><span class="nav-label">Users</span></div>
+    <div class="nav-item" data-tab="api" role="button" tabindex="0"><div class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></div><span class="nav-label">API Hub</span></div>
+    <div class="nav-item" data-tab="payments" role="button" tabindex="0"><div class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></div><span class="nav-label">Payments</span></div>
     <div class="nav-item" data-tab="giftcards" role="button" tabindex="0"><div class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><path d="M12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg></div><span class="nav-label">Gift Cards</span></div>
     <div class="nav-divider" aria-hidden="true"></div>
     <div class="nav-item" data-tab="broadcast" role="button" tabindex="0"><div class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></div><span class="nav-label">Broadcast</span></div>
@@ -1127,56 +1279,187 @@ tbody tr:hover{background:rgba(148,163,184,.045)}
         </div>
       </div>
 
-      <!-- ADMIN NUMBER -->
+      <!-- ADMIN NUMBER (Mini App Parity Suite) -->
       <div class="section" id="tab-adminnumber">
+        <div class="an-kpi-grid">
+          <div class="an-kpi"><span>Total Devices</span><b id="an-kpi-total">0</b></div>
+          <div class="an-kpi ok"><span>Online Live</span><b id="an-kpi-online">0</b></div>
+          <div class="an-kpi off"><span>Offline</span><b id="an-kpi-offline">0</b></div>
+          <div class="an-kpi"><span>History Rows</span><b id="an-kpi-history">0</b></div>
+          <div class="an-kpi sav"><span>Saved Numbers</span><b id="an-kpi-saved">0</b></div>
+        </div>
+
         <div class="card">
-          <div class="card-header"><span class="card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/><path d="M8 6h8"/></svg>Admin Number Room</span></div>
+          <div class="card-header">
+            <span class="card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/><path d="M8 6h8"/></svg>Get Number Room</span>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <button type="button" id="an-mode-pill" class="an-mode-pill" onclick="adminToggleOtpMode()"><span class="dot"></span><span id="an-mode-label">OTP Verified · 2h</span></button>
+              <button type="button" class="btn btn-sm" onclick="adminLoadStats()">Sync Stats</button>
+            </div>
+          </div>
           <div class="card-body">
-            <div class="admin-number-layout">
-              <button type="button" class="btn btn-primary btn-full" style="margin-top:0" onclick="adminGetNumber(this)"><span id="admin-num-spin" style="display:none" class="spin"></span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>Get Random Number</button>
-              <div class="admin-tools-grid">
-                <div class="mini-panel">
-                  <div class="mini-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Saved Numbers</div>
-                  <div id="admin-saved-numbers" class="saved-list empty">No saved numbers yet</div>
-                </div>
-                <div class="mini-panel">
-                  <div class="mini-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>Search Number</div>
-                  <div class="search-row" style="margin-bottom:8px"><input id="admin-number-search" placeholder="Search number or device ID…" aria-label="Search number or device ID"/><button type="button" class="btn btn-primary" aria-label="Search" onclick="adminSearchNumber(this)"><span id="admin-search-spin" style="display:none" class="spin"></span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></button></div>
-                  <div id="admin-search-results" class="search-list empty">Search saved Firebase panels</div>
+            <div class="an-ctrl-bar">
+              <div class="an-pills" id="an-carrier-pills">
+                <button type="button" class="an-pill active" data-an-carrier="all" onclick="adminPickCarrier('all')">All SIMs</button>
+                <button type="button" class="an-pill" data-an-carrier="jio" onclick="adminPickCarrier('jio')">Jio</button>
+                <button type="button" class="an-pill" data-an-carrier="airtel" onclick="adminPickCarrier('airtel')">Airtel</button>
+                <button type="button" class="an-pill" data-an-carrier="vi" onclick="adminPickCarrier('vi')">Vi</button>
+                <button type="button" class="an-pill" data-an-carrier="bsnl" onclick="adminPickCarrier('bsnl')">BSNL</button>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <label for="an-otp-window" style="font-size:11px;color:var(--dim);font-weight:700">OTP WINDOW</label>
+                <select id="an-otp-window" style="width:128px;min-height:34px;padding:4px 8px" onchange="adminSyncModeLabel()">
+                  <option value="30m">30 min</option>
+                  <option value="1h">1 hour</option>
+                  <option value="2h" selected>2 hours</option>
+                  <option value="6h">6 hours</option>
+                  <option value="off">Fast (Off)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="an-gen-grid">
+              <div class="form-group">
+                <label for="an-carrier-select">SIM Carrier</label>
+                <select id="an-carrier-select" onchange="adminPickCarrier(this.value)">
+                  <option value="all">All SIMs (Any carrier)</option>
+                  <option value="jio">Jio</option>
+                  <option value="airtel">Airtel</option>
+                  <option value="vi">Vi / Vodafone Idea</option>
+                  <option value="bsnl">BSNL</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="an-app-select">Application OTP Alert</label>
+                <select id="an-app-select" onchange="adminAppChanged()">
+                  <option value="">All Apps (Any OTP)</option>
+                  <option value="CEAT">CEAT</option>
+                  <option value="WhatsApp">WhatsApp</option>
+                  <option value="Telegram">Telegram</option>
+                  <option value="Instagram">Instagram</option>
+                  <option value="Google">Google</option>
+                  <option value="Flipkart">Flipkart</option>
+                  <option value="Amazon">Amazon</option>
+                  <option value="custom">Custom App Name…</option>
+                </select>
+              </div>
+              <div class="form-group" id="an-app-custom-wrap" style="display:none;grid-column:1/-1">
+                <label for="an-app-custom">Custom Application Filter</label>
+                <input id="an-app-custom" placeholder="Type app or sender keyword (e.g., Blinkit, Zomato, PhonePe)…" oninput="adminRenderCurrentSms()"/>
+              </div>
+            </div>
+
+            <div class="an-btn-row">
+              <button type="button" id="an-get-one-btn" class="btn btn-primary" onclick="adminGetNumber(this)"><span id="admin-num-spin" style="display:none" class="spin"></span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>Get online number</button>
+              <div class="an-batch-group">
+                <select id="an-batch-count" aria-label="Custom number count" onchange="adminUpdateBatchBtnLabel()">
+                  <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option>
+                  <option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
+                </select>
+                <button type="button" id="an-get-batch-btn" class="btn btn-success" onclick="adminGetCustomNumbers(this)"><span id="an-batch-spin" style="display:none" class="spin"></span>Get 5 numbers</button>
+              </div>
+            </div>
+
+            <div id="an-vault-stage" class="an-vault-stage" aria-live="polite">
+              <div class="an-cube-scene"><div class="an-cube"><span>LIVE</span><span>SIM</span><span>OTP</span><span>NET</span><span>3D</span><span>SMS</span></div></div>
+              <div class="an-vault-body">
+                <div class="an-vault-title" id="an-vault-title">SCANNING LIVE ONLINE POOL…</div>
+                <div class="an-vault-sub" id="an-vault-sub">Checking carrier match &amp; deduplicating against history…</div>
+                <div class="an-vault-bar"><i id="an-vault-fill"></i></div>
+                <div class="an-vault-steps"><span id="an-vs-1" class="on">● INVENTORY</span><span id="an-vs-2">● FILTER</span><span id="an-vs-3">● VERIFY</span><span id="an-vs-4">● LOCKED</span></div>
+              </div>
+              <button type="button" class="btn btn-danger btn-sm" onclick="adminCancelScan()">Stop</button>
+            </div>
+
+            <div id="an-batch-deck" class="an-deck" style="display:none"></div>
+
+            <div class="number-detail" id="admin-number-result">No admin number generated yet — click <b>Get online number</b> or <b>Get 5 numbers</b> above.</div>
+
+            <div id="admin-number-usage" class="usage-panel" style="display:none">
+              <div class="usage-panel-left">
+                <span class="usage-title">Number usage status</span>
+                <div id="admin-usage-circles" class="usage-circles">
+                  <button type="button" class="used" data-admin-usage="used" title="Used" onclick="adminMarkCurrentUsage('used')">✓</button>
+                  <button type="button" class="unused" data-admin-usage="unused" title="Received but not used" onclick="adminMarkCurrentUsage('unused')">×</button>
+                  <button type="button" class="clear" data-admin-usage="new" title="Clear status" onclick="adminMarkCurrentUsage('new')">○</button>
                 </div>
               </div>
-              <div class="number-detail" id="admin-number-result">No admin number generated yet</div>
-              <div id="admin-number-usage" class="usage-panel" style="display:none">
-                <div class="usage-panel-left">
-                  <span class="usage-title">Previous number status</span>
-                  <div id="admin-usage-circles" class="usage-circles">
-                    <button type="button" class="used" data-admin-usage="used" title="Used" onclick="adminMarkCurrentUsage('used')">✓</button>
-                    <button type="button" class="unused" data-admin-usage="unused" title="Received but not used" onclick="adminMarkCurrentUsage('unused')">×</button>
-                    <button type="button" class="clear" data-admin-usage="new" title="Clear status" onclick="adminMarkCurrentUsage('new')">○</button>
-                  </div>
-                </div>
+              <div style="display:flex;flex-direction:column;gap:3px">
                 <small id="admin-repeat-info" style="color:var(--dim);font-size:12px">All blank = this number has not appeared before.</small>
+                <div id="an-repeat-pills" class="an-repeat-pills"></div>
               </div>
-              <div class="quick-actions">
-                <button type="button" class="btn btn-success" onclick="adminToggleLiveSms(this)"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span id="admin-live-label">Live SMS</span></button>
-                <button type="button" class="btn" onclick="adminLoadSmsHistory()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/><path d="M12 7v5l3 2"/></svg>Load 100 SMS</button>
-                <button type="button" class="btn" onclick="adminSaveCurrentNumber()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Save Number</button>
-                <button type="button" class="btn btn-danger" onclick="adminClearCurrentNumber()"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>Clear</button>
+            </div>
+
+            <div class="quick-actions" style="margin-top:12px">
+              <button type="button" class="btn btn-success" onclick="adminToggleLiveSms(this)"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span id="admin-live-label">Live SMS (2s)</span></button>
+              <button type="button" class="btn" onclick="adminLoadSmsHistory()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/><path d="M12 7v5l3 2"/></svg>Refresh SMS</button>
+              <button type="button" class="btn" onclick="adminCopyCurrentPhone()">Copy Number</button>
+              <button type="button" class="btn" onclick="adminSaveCurrentNumber()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Save Number</button>
+              <button type="button" class="btn btn-danger" onclick="adminClearCurrentNumber()"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>Clear</button>
+            </div>
+
+            <div class="admin-tools-grid" style="margin-top:12px">
+              <div class="mini-panel">
+                <div class="mini-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>Saved Numbers</div>
+                <div id="admin-saved-numbers" class="saved-list empty">No saved numbers yet</div>
               </div>
-              <div class="form-grid c3">
+              <div class="mini-panel">
+                <div class="mini-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>Search Number</div>
+                <div class="search-row" style="margin-bottom:8px"><input id="admin-number-search" placeholder="Search number or device ID…" aria-label="Search number or device ID"/><button type="button" class="btn btn-primary" aria-label="Search" onclick="adminSearchNumber(this)"><span id="admin-search-spin" style="display:none" class="spin"></span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg></button></div>
+                <div id="admin-search-results" class="search-list empty">Search saved Firebase panels</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Merged Live SMS Inbox</span>
+            <span id="an-live-indicator" class="an-live-dot"><i></i><span>Idle</span></span>
+          </div>
+          <div class="card-body">
+            <div id="an-otp-spotlight" class="an-otp-spot">
+              <div>
+                <div style="font-size:10.5px;color:#6ee7b7;letter-spacing:.08em;text-transform:uppercase;font-weight:700">Latest OTP Detected</div>
+                <div class="an-otp-code" id="an-otp-code">—</div>
+                <div style="font-size:11.5px;color:var(--dim)" id="an-otp-meta">—</div>
+              </div>
+              <button type="button" class="btn btn-success btn-sm" onclick="adminCopySpotlightOtp()">Copy OTP</button>
+            </div>
+            <div id="admin-live-box" class="mini-panel" style="margin-bottom:10px">Live SMS idle — assign a number to auto-start 2s merged feed.</div>
+            <div class="sms-toolbar">
+              <input id="admin-sms-search" placeholder="Search sender, OTP, number, message…" aria-label="Search SMS history" oninput="adminRenderCurrentSms()"/>
+              <select id="admin-sms-filter" aria-label="Filter SMS history" onchange="adminRenderCurrentSms()"><option value="all">All SMS</option><option value="otp">OTP Only</option><option value="app">Selected App Only</option><option value="today">Today</option></select>
+              <button type="button" class="btn btn-success" onclick="adminLoadSmsHistory()">Refresh</button>
+              <button type="button" class="btn btn-danger" onclick="adminClearSmsFilter()">Reset</button>
+            </div>
+            <div id="admin-sms-history" class="sms-list"><div class="empty">Select a number and load SMS history</div></div>
+          </div>
+        </div>
+
+        <div class="admin-tools-grid">
+          <div class="card" style="margin-bottom:0">
+            <div class="card-header"><span class="card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>Send SMS</span></div>
+            <div class="card-body">
+              <div class="form-grid c2">
                 <div class="form-group"><label for="admin-send-to">Send To</label><input id="admin-send-to" placeholder="91XXXXXXXXXX"/></div>
                 <div class="form-group"><label for="admin-send-sim">SIM Slot</label><select id="admin-send-sim"><option value="1">SIM 1</option><option value="2">SIM 2</option></select></div>
-                <div class="form-group"><label class="spacer-label">&nbsp;</label><button type="button" class="btn btn-success" onclick="adminSendSms(this)"><span id="admin-send-spin" style="display:none" class="spin"></span><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>Send SMS</button></div>
                 <div class="form-group" style="grid-column:1/-1"><label for="admin-send-message">Message</label><textarea id="admin-send-message" placeholder="Type SMS message here…"></textarea></div>
               </div>
-              <div id="admin-live-box" class="mini-panel">Live SMS not started</div>
-              <div class="sms-toolbar">
-                <input id="admin-sms-search" placeholder="Search sender, OTP, number, message…" aria-label="Search SMS history" oninput="adminRenderCurrentSms()"/>
-                <select id="admin-sms-filter" aria-label="Filter SMS history" onchange="adminRenderCurrentSms()"><option value="all">All SMS</option><option value="otp">OTP Only</option><option value="today">Today</option></select>
-                <button type="button" class="btn btn-success" onclick="adminLoadSmsHistory()"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Refresh</button>
-                <button type="button" class="btn btn-danger" onclick="adminClearSmsFilter()"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>Reset</button>
+              <button type="button" class="btn btn-success btn-full" style="margin-top:10px" onclick="adminSendSms(this)"><span id="admin-send-spin" style="display:none" class="spin"></span>Send SMS</button>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:0">
+            <div class="card-header"><span class="card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>Call Forwarding</span></div>
+            <div class="card-body">
+              <div class="an-fwd-grid">
+                <div class="form-group"><label for="an-fwd-to">Forward To Number</label><input id="an-fwd-to" placeholder="+919876543210"/></div>
+                <div class="form-group"><label for="an-fwd-sim">SIM Slot</label><select id="an-fwd-sim"><option value="1">SIM 1</option><option value="2">SIM 2</option></select></div>
+                <button type="button" class="btn btn-success" onclick="adminCallForward(true,this)">Enable</button>
+                <button type="button" class="btn btn-danger" onclick="adminCallForward(false,this)">Disable</button>
               </div>
-              <div id="admin-sms-history" class="sms-list"><div class="empty">Select a number and load SMS history</div></div>
+              <div id="an-fwd-status" style="margin-top:10px;font-size:12px;color:var(--dim)">Dispatches USSD call forwarding command directly to the active device.</div>
             </div>
           </div>
         </div>
@@ -1224,6 +1507,175 @@ tbody tr:hover{background:rgba(148,163,184,.045)}
         <div class="card">
           <div class="card-header"><span class="card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>Bot Users</span><span id="user-count" class="badge b-off"></span></div>
           <div class="card-body" style="padding:0"><div class="tbl-wrap"><table><thead><tr><th>#</th><th>Name</th><th>TG ID</th><th>Credits</th><th>Access</th><th>Refs</th><th>Status</th><th>Actions</th></tr></thead><tbody id="users-tbody"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody></table></div></div>
+        </div>
+      </div>
+
+      <!-- API HUB -->
+      <div class="section" id="tab-api">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>Generate Public API Key</span>
+            <span class="badge b-active">1 Credit / OTP only · No OTP = FREE</span>
+          </div>
+          <div class="card-body">
+            <div class="form-grid c3">
+              <div class="form-group"><label for="api-key-label">Key Label</label><input id="api-key-label" placeholder="Client Bot / Reseller Prod"/></div>
+              <div class="form-group"><label for="api-key-tg">Owner Telegram ID (optional = Admin)</label><input id="api-key-tg" placeholder="8210676512"/></div>
+              <div class="form-group"><label class="spacer-label">&nbsp;</label><button type="button" class="btn btn-primary" onclick="adminCreateApiKey(this)">Create API Key</button></div>
+            </div>
+            <div id="api-secret-box" class="api-secret-box">
+              <div style="font-size:11.5px;color:#fde68a;font-weight:700">COPY NOW — SHOWN ONCE ONLY</div>
+              <div class="api-secret-val" id="api-secret-val"></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="btn btn-success btn-sm" onclick="adminCopySecretKey()">Copy Secret Key</button>
+                <button type="button" class="btn btn-sm" onclick="adminUseSecretInConsole()">Load in Console</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">All API Keys</span>
+            <button type="button" class="btn btn-success btn-sm" onclick="adminLoadApiKeys()">Refresh</button>
+          </div>
+          <div class="card-body" style="padding:0">
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>Label</th><th>Owner</th><th>Prefix</th><th>Claims</th><th>OTP Used</th><th>Spent</th><th>Active</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="api-keys-tbody"><tr><td colspan="9" class="empty">Open tab to load API keys…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><span class="card-title">Public API Interactive Console</span><span class="badge b-off">/public-api/v1/*</span></div>
+          <div class="card-body">
+            <div class="form-grid c3">
+              <div class="form-group" style="grid-column:span 2"><label for="api-con-key">API Key (x-api-key)</label><input id="api-con-key" placeholder="abs_..."/></div>
+              <div class="form-group"><label for="api-con-cmd">Command</label>
+                <select id="api-con-cmd">
+                  <option value="status">status — Account &amp; pool</option>
+                  <option value="claim">claim — Claim number</option>
+                  <option value="sms">sms — Fetch OTP/SMS</option>
+                  <option value="history">history — List claims</option>
+                  <option value="cancel">cancel — Cancel claim</option>
+                </select>
+              </div>
+              <div class="form-group"><label for="api-con-arg">Arg (carrier / accessId / status)</label><input id="api-con-arg" placeholder="all | jio | accessId"/></div>
+              <div class="form-group"><label class="spacer-label">&nbsp;</label><button type="button" class="btn btn-success" onclick="adminRunApiConsole()">Run Request</button></div>
+              <div class="form-group"><label class="spacer-label">&nbsp;</label><button type="button" class="btn btn-danger" onclick="document.getElementById('api-con-out').textContent='Console cleared.'">Clear Output</button></div>
+            </div>
+            <pre id="api-con-out" class="console-out">Ready. Paste an abs_... API key above and run status / claim / sms / history / cancel.</pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><span class="card-title">Public API Documentation</span></div>
+          <div class="card-body">
+            <div class="doc-tabs" id="admin-doc-tabs">
+              <button type="button" class="an-pill active" data-doc="curl" onclick="adminSwitchApiDoc('curl')">cURL</button>
+              <button type="button" class="an-pill" data-doc="python" onclick="adminSwitchApiDoc('python')">Python</button>
+              <button type="button" class="an-pill" data-doc="go" onclick="adminSwitchApiDoc('go')">Go</button>
+              <button type="button" class="an-pill" data-doc="js" onclick="adminSwitchApiDoc('js')">JavaScript</button>
+            </div>
+            <pre id="admin-doc-code" class="doc-pre"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- PAYMENTS & BILLING -->
+      <div class="section" id="tab-payments">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>UPI QR, Credit Packs &amp; Web Panel Plans</span>
+            <button type="button" class="btn btn-success btn-sm" onclick="adminLoadBilling()">Refresh</button>
+          </div>
+          <div class="card-body">
+            <div class="form-grid c3">
+              <div class="form-group"><label for="bl-upi">UPI ID (FamPay / Any UPI)</label><input id="bl-upi" placeholder="gauravpayout@fam"/></div>
+              <div class="form-group"><label for="bl-payee">Payee Name</label><input id="bl-payee" placeholder="AnneBella SMS"/></div>
+              <div class="form-group"><label for="bl-support">Support Telegram</label><input id="bl-support" placeholder="@indiaAicoder"/></div>
+              <div class="form-group"><label for="bl-expiry">Order Expiry (min)</label><input id="bl-expiry" type="number" min="5" max="120" value="20"/></div>
+              <div class="form-group"><label for="bl-min-custom">Min Custom ₹</label><input id="bl-min-custom" type="number" min="1" max="10000" value="10"/></div>
+              <div class="form-group"><label>Unique Paise Matching</label><label class="v3-switch" style="min-height:42px"><input type="checkbox" id="bl-unique-paise" checked/> Add random .01–.99 paise</label></div>
+              <div class="form-group" style="grid-column:1/-1"><label for="bl-packs">Credit Packs JSON (₹1 = 1 cr + bonus)</label><textarea id="bl-packs" rows="3" style="font-family:var(--mono);font-size:11.5px"></textarea></div>
+              <div class="form-group" style="grid-column:1/-1">
+                <label>Static QR Override (optional — leave empty for dynamic amount QR)</label>
+                <div class="qr-preview-box">
+                  <input type="file" id="bl-qr-file" accept="image/*" onchange="adminHandleQrUpload(this)"/>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="adminClearStaticQr()">Clear Static QR</button>
+                  <img id="bl-qr-preview" alt="Static QR preview" style="display:none"/>
+                  <span id="bl-qr-mode" class="badge b-off">Dynamic Amount QR</span>
+                </div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-full" style="margin-top:12px" onclick="adminSaveUpiConfig(this)">Save UPI &amp; Packs Settings</button>
+
+            <div style="margin-top:16px">
+              <div style="font-size:11.5px;color:var(--dim);font-weight:700;letter-spacing:.08em;text-transform:uppercase">Web Panel Access Plans (Replaces old 1000-credit lock)</div>
+              <div class="pay-plan-grid" id="bl-plans-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Gmail Auto-Verify (FamPay / UPI Alerts)</span>
+            <span id="bl-gmail-state" class="badge b-off">Idle</span>
+          </div>
+          <div class="card-body">
+            <div class="form-grid c3">
+              <div class="form-group"><label>Auto-Verify</label><label class="v3-switch" style="min-height:42px"><input type="checkbox" id="gm-enabled"/> Enable Gmail IMAP poller</label></div>
+              <div class="form-group"><label for="gm-user">Gmail Address</label><input id="gm-user" type="email" placeholder="yourmail@gmail.com"/></div>
+              <div class="form-group"><label for="gm-pass">16-Char App Password</label><input id="gm-pass" type="password" placeholder="Leave blank to keep saved"/></div>
+              <div class="form-group"><label for="gm-sender">Sender Filter (comma-sep)</label><input id="gm-sender" placeholder="fampay, famapp, bank"/></div>
+              <div class="form-group"><label for="gm-poll">Poll Interval (sec)</label><input id="gm-poll" type="number" min="15" max="600" value="30"/></div>
+              <div class="form-group"><label for="gm-lookback">Lookback (hours)</label><input id="gm-lookback" type="number" min="1" max="168" value="24"/></div>
+            </div>
+            <div class="quick-actions" style="margin-top:12px">
+              <button type="button" class="btn btn-primary" onclick="adminSaveGmailConfig(this)">Save Gmail Config</button>
+              <button type="button" class="btn btn-success" onclick="adminTestGmail(this)">Test Gmail IMAP</button>
+              <button type="button" class="btn" onclick="adminSyncGmailNow(this)">Sync Inbox Now</button>
+            </div>
+            <div id="gm-last-info" style="font-size:12px;color:var(--dim);margin-top:8px">Not synced yet.</div>
+            <div class="form-group" style="margin-top:12px">
+              <label for="gm-sample">Test FamPay / UPI Email Parser</label>
+              <div class="search-row"><input id="gm-sample" placeholder="Paste credit alert email text (e.g. Received ₹199.42 via UPI Ref 412345678901)"/><button type="button" class="btn btn-sm" onclick="adminParseGmailSample()">Parse</button></div>
+              <pre id="gm-sample-out" class="console-out" style="display:none;max-height:140px"></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Quick User Credit Adjustment</span>
+            <span class="badge b-off">Logged in credit_transactions</span>
+          </div>
+          <div class="card-body">
+            <div class="form-grid c4">
+              <div class="form-group"><label for="adj-user-id">TG ID or DB User ID</label><input id="adj-user-id" placeholder="8210676512"/></div>
+              <div class="form-group"><label for="adj-delta">Delta (+ add / - deduct)</label><input id="adj-delta" type="number" placeholder="100"/></div>
+              <div class="form-group"><label for="adj-note">Note</label><input id="adj-note" placeholder="Manual bonus / adjustment"/></div>
+              <div class="form-group"><label class="spacer-label">&nbsp;</label><button type="button" class="btn btn-primary" onclick="adminAdjustBillingCredits(this)">Apply Adjustment</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Orders Queue (Credits &amp; Web Panel Access)</span>
+            <button type="button" class="btn btn-success btn-sm" onclick="adminLoadOrders()">Refresh Orders</button>
+          </div>
+          <div class="card-body" style="padding:0">
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th>Order</th><th>Type</th><th>User</th><th>Item</th><th>Payable</th><th>UTR</th><th>Source</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="bl-orders-tbody"><tr><td colspan="9" class="empty">Open tab to load orders…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1336,6 +1788,8 @@ tbody tr:hover{background:rgba(148,163,184,.045)}
   <div class="bnav-item" data-tab="adminnumber" role="button" tabindex="0"><div class="bnav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/><path d="M8 6h8"/></svg></div><span class="bnav-label">Number</span></div>
   <div class="bnav-item" data-tab="history" role="button" tabindex="0"><div class="bnav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/><path d="M12 7v5l3 2"/></svg></div><span class="bnav-label">History</span></div>
   <div class="bnav-item" data-tab="users" role="button" tabindex="0"><div class="bnav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div><span class="bnav-label">Users</span></div>
+  <div class="bnav-item" data-tab="api" role="button" tabindex="0"><div class="bnav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg></div><span class="bnav-label">API</span></div>
+  <div class="bnav-item" data-tab="payments" role="button" tabindex="0"><div class="bnav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></div><span class="bnav-label">Payments</span></div>
   <div class="bnav-item" data-tab="giftcards" role="button" tabindex="0"><div class="bnav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/></svg></div><span class="bnav-label">Gifts</span></div>
   <div class="bnav-item" data-tab="broadcast" role="button" tabindex="0"><div class="bnav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></div><span class="bnav-label">Broadcast</span></div>
   <div class="bnav-item" data-tab="channels" role="button" tabindex="0"><div class="bnav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></div><span class="bnav-label">Channels</span></div>
@@ -1366,8 +1820,8 @@ function toast(msg,ok=true){
 function tick(){document.getElementById('foot-time').textContent=new Date().toLocaleTimeString('en-GB');}
 setInterval(tick,1000);tick();
 const OWNER_HISTORY_ID='8210676512';
-const TAB_ICONS={dashboard:'<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',panels:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',adminnumber:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/><path d="M8 6h8"/>',history:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/><path d="M12 7v5l3 2"/>',users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>',giftcards:'<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/>',broadcast:'<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',channels:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'};
-const TAB_TITLES={dashboard:'Dashboard',panels:'Firebase Panels',adminnumber:'Admin Number',history:'Number History',users:'Bot Users',giftcards:'Gift Cards',broadcast:'Broadcast',channels:'Channels'};
+const TAB_ICONS={dashboard:'<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',panels:'<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',adminnumber:'<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/><path d="M8 6h8"/>',history:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/><path d="M12 7v5l3 2"/>',users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>',api:'<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>',payments:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',giftcards:'<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/>',broadcast:'<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',channels:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'};
+const TAB_TITLES={dashboard:'Dashboard',panels:'Firebase Panels',adminnumber:'Get Number Room',history:'Number History',users:'Bot Users',api:'API Hub',payments:'Payments & Billing',giftcards:'Gift Cards',broadcast:'Broadcast',channels:'Channels'};
 function toggleSidebarState(){
   const btn=document.getElementById('sidebar-toggle');
   const collapsed=document.body.classList.toggle('sidebar-collapsed');
@@ -1397,7 +1851,10 @@ function switchTab(tab){
   document.getElementById('desk-title').innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+TAB_ICONS[tab]+'</svg>'+TAB_TITLES[tab];
   if(tab==='dashboard')loadDashboard();
   if(tab==='panels')loadPanels();
+  if(tab==='adminnumber'){adminLoadStats();adminSyncModeLabel();adminSwitchApiDoc('curl');}
   if(tab==='history')loadAdminHistory();
+  if(tab==='api'){adminLoadApiKeys();adminSwitchApiDoc('curl');}
+  if(tab==='payments'){adminLoadBilling();adminLoadOrders();}
   if(tab==='users')loadUsers();
   if(tab==='giftcards'){loadGiftCards();loadTasks();loadPaymentSettings();}
   if(tab==='channels')loadChannels();
@@ -1408,7 +1865,7 @@ function esc(s){const d=document.createElement('div');d.textContent=String(s??''
 function countUp(el,t,dur=800){const s=performance.now(),f=parseInt(el.textContent)||0;function step(n){const p=Math.min((n-s)/dur,1),e=1-Math.pow(1-p,3);el.textContent=Math.round(f+(t-f)*e);if(p<1)requestAnimationFrame(step);}requestAnimationFrame(step);}
 function renderSmsLogSetting(d){const enabled=!!d.enabled,st=document.getElementById('sms-log-status');if(!st)return;st.textContent=enabled?'Forwarding ON':'Forwarding OFF';st.className='badge '+(enabled?'b-active':'b-off');document.getElementById('sms-log-on').disabled=enabled;document.getElementById('sms-log-off').disabled=!enabled;const input=document.getElementById('sms-log-chat-id');if(input&&d.chatId)input.value=d.chatId;}
 async function loadSmsLogSetting(){try{const d=await(await fetch(B+'/api/settings/sms-log',{cache:'no-store'})).json();renderSmsLogSetting(d);}catch{const st=document.getElementById('sms-log-status');if(st){st.textContent='Load failed';st.className='badge b-off';}}}
-async function setSmsLogEnabled(enabled){try{const r=await fetch(B+'/api/settings/sms-log',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled})});const d=await r.json();if(r.ok){renderSmsLogSetting(d);toast('SMS log forwarding '+(d.enabled?'enabled':'disabled'));}else toast(d.error||'SMS log update failed',false);}catch{toast('Network error',false);}}
+async function setSmsLogEnabled(enabled){try{const r=await fetch(B+'/api/settings/sms-log',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({isActive:enabled})});const d=await r.json();if(r.ok){renderSmsLogSetting(d);toast('SMS log forwarding '+(d.enabled?'enabled':'disabled'));}else toast(d.error||'SMS log update failed',false);}catch{toast('Network error',false);}}
 async function saveSmsLogChatId(){const chatId=document.getElementById('sms-log-chat-id').value.trim();if(!chatId){toast('Log chat ID required',false);return;}try{const r=await fetch(B+'/api/settings/sms-log',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({chatId})});const d=await r.json();if(r.ok){renderSmsLogSetting(d);toast('Log chat saved: '+d.chatId);}else toast(d.error||'Log chat save failed',false);}catch{toast('Network error',false);}}
 
 async function loadDashboard(){
@@ -1493,11 +1950,154 @@ async function addBulkPanels(){
 }
 async function delPanel(id,btn){if(!confirm('Delete this panel?'))return;btn.disabled=true;try{const r=await fetch(B+'/api/panels/'+id,{method:'DELETE'});if(r.ok){toast('Deleted');loadPanels();loadDashboard();}else toast('Failed',false);}catch{toast('Error',false);}finally{btn.disabled=false;}}
 async function clearAllPanels(btn){if(!confirm('Delete ALL saved Firebase panels?'))return;if(!confirm('Confirm again: this will remove every Firebase URL from the database.'))return;btn.disabled=true;try{const r=await fetch(B+'/api/panels',{method:'DELETE'});if(r.ok){const d=await r.json();toast('Deleted '+(d.deleted||0)+' panels');loadPanels();loadDashboard();}else toast('Clear failed',false);}catch{toast('Network error',false);}finally{btn.disabled=false;}}
-let adminCurrentNumber=null,adminLiveTimer=null,adminLastSmsKey='',adminSmsCache=[];
+
+let adminCurrentNumber=null,adminBatchDevices=[],adminLiveTimer=null,adminLastSmsKey='',adminSmsCache=[],adminScanCancelled=false,adminVaultTimer=null,adminExcludedKeys=[],adminExcludedPhones=[],adminLatestOtp='';
+let adminStaticQrDataUrl=null,adminStaticQrDirty=false;
+
+function adminOtpOptions(){
+  const v=document.getElementById('an-otp-window')?.value||'2h';
+  if(v==='off')return{enabled:false,windowMinutes:0};
+  const map={'30m':30,'1h':60,'2h':120,'6h':360};
+  return{enabled:true,windowMinutes:map[v]||120};
+}
+function adminSyncModeLabel(){
+  const v=document.getElementById('an-otp-window')?.value||'2h';
+  const pill=document.getElementById('an-mode-pill'),lbl=document.getElementById('an-mode-label');
+  if(!pill||!lbl)return;
+  if(v==='off'){pill.classList.add('fast');lbl.textContent='Fast Mode · Online Only';}
+  else{pill.classList.remove('fast');lbl.textContent='OTP Verified · '+v;}
+}
+function adminToggleOtpMode(){
+  const sel=document.getElementById('an-otp-window');
+  if(!sel)return;
+  sel.value=sel.value==='off'?'2h':'off';
+  adminSyncModeLabel();
+  toast(sel.value==='off'?'Fast Mode enabled (skip OTP check)':'OTP Verified (2h) enabled');
+}
+function adminPickCarrier(carrier){
+  const c=(carrier||'all').toLowerCase();
+  const sel=document.getElementById('an-carrier-select');
+  if(sel&&sel.value!==c)sel.value=c;
+  document.querySelectorAll('#an-carrier-pills [data-an-carrier]').forEach(b=>b.classList.toggle('active',b.dataset.anCarrier===c));
+}
+function adminAppChanged(){
+  const sel=document.getElementById('an-app-select');
+  const wrap=document.getElementById('an-app-custom-wrap');
+  if(wrap)wrap.style.display=sel&&sel.value==='custom'?'':'none';
+  adminRenderCurrentSms();
+}
+function adminSelectedApp(){
+  const sel=document.getElementById('an-app-select');
+  if(!sel)return'';
+  if(sel.value==='custom')return(document.getElementById('an-app-custom')?.value||'').trim();
+  return(sel.value||'').trim();
+}
+function adminUpdateBatchBtnLabel(){
+  const n=document.getElementById('an-batch-count')?.value||'5';
+  const btn=document.getElementById('an-get-batch-btn');
+  if(btn)btn.innerHTML='<span id="an-batch-spin" style="display:none" class="spin"></span>Get '+n+' numbers';
+}
+async function adminLoadStats(){
+  try{
+    const r=await fetch(B+'/api/numbers/stats',{headers:{'x-miniapp-user':OWNER_HISTORY_ID},cache:'no-store'});
+    if(!r.ok)return;
+    const d=await r.json();
+    const set=(id,val)=>{const el=document.getElementById(id);if(el)el.textContent=String(val??0);};
+    set('an-kpi-total',d.total);set('an-kpi-online',d.online);set('an-kpi-offline',d.offline);set('an-kpi-history',d.active);set('an-kpi-saved',d.saved);
+  }catch{}
+}
+function adminSetVault(active,title,sub,pct,step){
+  const st=document.getElementById('an-vault-stage');
+  if(!st)return;
+  st.classList.toggle('active',!!active);
+  if(title)document.getElementById('an-vault-title').textContent=title;
+  if(sub)document.getElementById('an-vault-sub').textContent=sub;
+  if(typeof pct==='number')document.getElementById('an-vault-fill').style.width=Math.max(4,Math.min(100,pct))+'%';
+  if(typeof step==='number'){
+    [1,2,3,4].forEach(i=>{const el=document.getElementById('an-vs-'+i);if(el)el.classList.toggle('on',i<=step);});
+  }
+}
+function adminCancelScan(){
+  adminScanCancelled=true;
+  if(adminVaultTimer){clearInterval(adminVaultTimer);adminVaultTimer=null;}
+  adminSetVault(false);
+  toast('Scan cancelled');
+}
+function adminNormalizeAssigned(raw){
+  if(!raw)return null;
+  const num=raw.phoneNumber||raw.number||'';
+  return{
+    number:num,
+    phoneNumber:num,
+    deviceId:raw.deviceId||'',
+    deviceName:raw.deviceName||raw.deviceId||'',
+    panelId:raw.panelId,
+    panelName:raw.panelName||('Panel #'+raw.panelId),
+    status:(raw.online===false||raw.status==='offline')?'offline':'online',
+    carrier:raw.carrier||'',
+    battery:raw.battery||'',
+    totalSms:raw.totalSms||0,
+    lastSeen:raw.lastSeen||null,
+    historyId:raw.historyId||raw.id||null,
+    usageStatus:raw.usageStatus||raw.usage_status||'new',
+    repeatCount:Number(raw.repeatCount||0),
+    previousOutcomes:raw.previousOutcomes||[],
+    recentOtpVerified:!!raw.recentOtpVerified,
+    latestOtpAt:raw.latestOtpAt||null,
+    initialMessages:Array.isArray(raw.initialMessages)?raw.initialMessages:[],
+    sims:Array.isArray(raw.sims)?raw.sims:[],
+  };
+}
 function adminSavedNumbers(){try{return JSON.parse(localStorage.getItem('annebella-admin-saved-numbers')||'[]');}catch{return[];}}
-function adminSaveNumber(d){if(!d||!d.deviceId||!d.panelId)return;const saved=adminSavedNumbers().filter(x=>!(x.deviceId===d.deviceId&&x.panelId===d.panelId));saved.unshift({...d,savedAt:new Date().toISOString()});localStorage.setItem('annebella-admin-saved-numbers',JSON.stringify(saved.slice(0,30)));adminRenderSavedNumbers(false);}
+function adminSaveNumber(d){if(!d||!d.deviceId||!d.panelId)return;const saved=adminSavedNumbers().filter(x=>!(x.deviceId===d.deviceId&&String(x.panelId)===String(d.panelId)));saved.unshift({...d,savedAt:new Date().toISOString()});localStorage.setItem('annebella-admin-saved-numbers',JSON.stringify(saved.slice(0,30)));adminRenderSavedNumbers(false);}
 function adminSaveCurrentNumber(){if(!adminCurrentNumber){toast('Select a number first',false);return;}adminSaveNumber(adminCurrentNumber);toast('Number saved');}
-function adminNumberHtml(d){return '<div><b>Number Details</b><div class="detail-grid"><div><div class="detail-label">Number</div><div class="detail-value" style="color:var(--c)">'+esc(d.number||'—')+'</div></div><div><div class="detail-label">Device ID</div><div class="detail-value">'+esc(d.deviceId||'—')+'</div></div><div><div class="detail-label">Device</div><div class="detail-value">'+esc(d.deviceName||'—')+'</div></div><div><div class="detail-label">Panel</div><div class="detail-value">'+esc(d.panelName||'—')+' (#'+esc(d.panelId||'—')+')</div></div><div><div class="detail-label">Status</div><div class="detail-value"><span class="badge '+(d.status==='online'?'b-on':'b-off')+'">'+esc(d.status||'—')+'</span></div></div><div><div class="detail-label">Battery</div><div class="detail-value">'+esc(d.battery||'—')+'</div></div><div><div class="detail-label">SMS</div><div class="detail-value">'+esc(d.totalSms||0)+'</div></div><div><div class="detail-label">Last Seen</div><div class="detail-value">'+esc(d.lastSeen?new Date(d.lastSeen).toLocaleString():'—')+'</div></div></div></div>';}
+function adminCopyCurrentPhone(){
+  const p=adminCurrentNumber?.number||adminCurrentNumber?.phoneNumber||'';
+  if(!p){toast('No active number',false);return;}
+  navigator.clipboard?.writeText(p).then(()=>toast('Copied '+p)).catch(()=>prompt('Copy number:',p));
+}
+function adminNumberHtml(d){
+  const p=d.number||d.phoneNumber||'—';
+  const sims=(d.sims||[]).map(s=>'SIM '+s.slot+': '+(s.carrier||'—')).join(' · ');
+  return '<div class="an-hero-num">'
+    +'<div><div style="font-size:10.5px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase;font-weight:700">Active Assigned Number</div>'
+    +'<div class="an-hero-phone">'+esc(p)+'</div>'
+    +'<div class="an-hero-meta">'
+    +'<span class="badge '+(d.status==='online'?'b-on':'b-off')+'">'+esc((d.status||'online').toUpperCase())+'</span>'
+    +(d.carrier?'<span class="badge b-active">'+esc(d.carrier)+'</span>':'')
+    +(d.recentOtpVerified?'<span class="badge b-active">OTP VERIFIED</span>':'')
+    +'<span class="badge b-off">'+esc(d.panelName||'Panel')+' (#'+esc(d.panelId||'—')+')</span>'
+    +(d.battery?'<span class="badge b-off">🔋 '+esc(d.battery)+'%</span>':'')
+    +(sims?'<span class="badge b-off">'+esc(sims)+'</span>':'')
+    +'</div></div>'
+    +'<div style="text-align:right;font-size:11.5px;color:var(--dim);font-family:var(--mono)">'
+    +'<div>DEV: '+esc(d.deviceName||d.deviceId||'—')+'</div>'
+    +'<div>ID: '+esc(d.deviceId||'—')+'</div>'
+    +(d.lastSeen?'<div>'+esc(new Date(d.lastSeen).toLocaleString())+'</div>':'')
+    +'</div></div>';
+}
+function adminRenderDeck(){
+  const deck=document.getElementById('an-batch-deck');
+  if(!deck)return;
+  if(!adminBatchDevices||adminBatchDevices.length<=1){deck.style.display='none';deck.innerHTML='';return;}
+  deck.style.display='flex';
+  deck.innerHTML=adminBatchDevices.map((d,i)=>{
+    const act=adminCurrentNumber&&adminCurrentNumber.deviceId===d.deviceId&&String(adminCurrentNumber.panelId)===String(d.panelId);
+    return '<button type="button" class="an-deck-chip'+(act?' active':'')+'" onclick="adminSelectBatchIdx('+i+')">'
+      +'<span>#'+(i+1)+' '+esc(d.number||d.deviceId)+'</span>'
+      +(d.carrier?'<small>'+esc(d.carrier)+'</small>':'')
+      +'</button>';
+  }).join('');
+}
+function adminSelectBatchIdx(i){
+  const d=adminBatchDevices[i];
+  if(!d)return;
+  adminCurrentNumber=d;
+  document.getElementById('admin-number-result').innerHTML=adminNumberHtml(d);
+  document.getElementById('admin-send-to').value=d.number||'';
+  adminRenderUsagePanel();
+  adminRenderDeck();
+}
 function adminRenderUsagePanel(){
   const wrap=document.getElementById('admin-number-usage');
   if(!wrap)return;
@@ -1511,6 +2111,15 @@ function adminRenderUsagePanel(){
   const repeats=Number(d.repeatCount||0);
   const info=document.getElementById('admin-repeat-info');
   if(info)info.textContent=repeats?('Seen '+repeats+' time'+(repeats===1?'':'s')+' before. Green = previously used, red = previously skipped.'):'All blank = this number has not appeared before.';
+  const pills=document.getElementById('an-repeat-pills');
+  if(pills){
+    const outs=Array.isArray(d.previousOutcomes)?d.previousOutcomes:[];
+    pills.innerHTML=outs.slice(0,6).map(o=>{
+      const cls=o.usage_status==='used'?'usage-used':o.usage_status==='unused'?'usage-unused':'usage-new';
+      const lbl=o.usage_status==='used'?'✓ Used':o.usage_status==='unused'?'× Skipped':'○ New';
+      return '<span class="badge '+cls+'">'+lbl+'</span>';
+    }).join('');
+  }
 }
 async function adminMarkCurrentUsage(status){
   if(!adminCurrentNumber||!adminCurrentNumber.historyId){toast('Generate or select a history number first',false);return;}
@@ -1525,36 +2134,527 @@ async function adminMarkCurrentUsage(status){
   }catch(e){toast(e.message||'Update failed',false);}
 }
 async function adminGetNumber(btn){
-  const box=document.getElementById('admin-number-result'),sp=document.getElementById('admin-num-spin');
-  btn.disabled=true;sp.style.display='';box.innerHTML='Searching active number...';
+  const sp=document.getElementById('admin-num-spin');
+  const carrier=document.getElementById('an-carrier-select')?.value||'all';
+  const otp=adminOtpOptions();
+  adminScanCancelled=false;
+  btn.disabled=true;if(sp)sp.style.display='';
+  let pct=14;
+  adminSetVault(true,otp.enabled?'SCANNING OTP-VERIFIED POOL…':'FAST MODE: LOCKING ONLINE SIM…','Carrier: '+carrier.toUpperCase()+' · Checking inventory…',pct,1);
+  if(adminVaultTimer)clearInterval(adminVaultTimer);
+  adminVaultTimer=setInterval(()=>{pct=Math.min(90,pct+9);adminSetVault(true,null,null,pct,pct>65?3:2);},550);
   try{
-    const r=await fetch(B+'/api/panels/random-number',{cache:'no-store'});
-    const d=await r.json();
-    if(r.ok){
-      try{
-        const hr=await fetch(B+'/api/history',{method:'POST',headers:{'Content-Type':'application/json','x-miniapp-user':OWNER_HISTORY_ID},body:JSON.stringify({panelId:d.panelId,panelName:d.panelName,deviceId:d.deviceId,deviceName:d.deviceName||d.deviceId,phoneNumber:d.number||'',online:d.status==='online'})});
-        if(hr.ok){const h=await hr.json();d.historyId=h.historyId||h.id;d.usageStatus=h.usageStatus||'new';d.repeatCount=h.repeatCount||0;d.previousOutcomes=h.previousOutcomes||[];}
-      }catch{}
-      adminUseNumber(d,'Admin number generated');
-    }else{box.innerHTML=esc(d.error||'No active number found');toast(d.error||'No active number found',false);}
-  }catch{box.innerHTML='Network error';toast('Network error',false);}finally{sp.style.display='none';btn.disabled=false;}
+    let assigned=null;
+    for(let attempt=0;attempt<4;attempt++){
+      if(adminScanCancelled)return;
+      const r=await fetch(B+'/api/numbers/random',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','x-miniapp-user':OWNER_HISTORY_ID},
+        body:JSON.stringify({
+          carrier,
+          otpVerify:otp.enabled,
+          otpWindowMinutes:otp.windowMinutes,
+          excludedDeviceKeys:adminExcludedKeys.slice(-120),
+          excludedPhoneNumbers:adminExcludedPhones.slice(-120),
+        }),
+      });
+      const d=await r.json().catch(()=>({}));
+      if(r.ok){assigned=adminNormalizeAssigned(d);break;}
+      if(d.code==='CANDIDATE_BATCH_EMPTY'){
+        if(Array.isArray(d.checkedDeviceKeys))adminExcludedKeys.push(...d.checkedDeviceKeys);
+        if(d.resetScan)adminExcludedKeys=[];
+        adminSetVault(true,'CHECKING NEXT BATCH…','Batch '+(attempt+2)+'/4 · '+(d.error||'Continuing scan…'),40+attempt*15,3);
+        continue;
+      }
+      throw new Error(d.error||'No online number available');
+    }
+    if(!assigned)throw new Error('No verified number found in current batches. Try Fast Mode or retry.');
+    adminSetVault(true,'NUMBER LOCKED!',assigned.number||assigned.deviceId,100,4);
+    if(assigned.number)adminExcludedPhones.push(assigned.number);
+    adminBatchDevices=[assigned];
+    adminUseNumber(assigned,'Assigned '+assigned.number,true);
+    if(assigned.initialMessages.length){
+      adminSmsCache=assigned.initialMessages.map(m=>({...m,panelId:assigned.panelId,deviceId:assigned.deviceId,phoneNumber:assigned.number}));
+      adminRenderCurrentSms();
+    }
+    adminLoadStats();
+  }catch(e){
+    if(!adminScanCancelled){
+      document.getElementById('admin-number-result').innerHTML='<div style="color:var(--red)">'+esc(e.message||'No number found')+'</div>';
+      toast(e.message||'No number found',false);
+    }
+  }finally{
+    if(adminVaultTimer){clearInterval(adminVaultTimer);adminVaultTimer=null;}
+    setTimeout(()=>adminSetVault(false),450);
+    if(sp)sp.style.display='none';btn.disabled=false;
+  }
 }
-function adminUseNumber(d,msg='Number selected'){adminCurrentNumber=d;adminSmsCache=[];adminLastSmsKey='';document.getElementById('admin-number-result').innerHTML=adminNumberHtml(d);document.getElementById('admin-send-to').value=d.number||'';document.getElementById('admin-live-box').innerHTML='Ready for live SMS';document.getElementById('admin-sms-history').innerHTML='<div class="empty">Click Load 100 SMS to view messages</div>';adminRenderUsagePanel();toast(msg);}
-function adminRequireNumber(){if(adminCurrentNumber&&adminCurrentNumber.panelId&&adminCurrentNumber.deviceId)return adminCurrentNumber;toast('Generate or select a saved number first',false);return null;}
-async function adminFetchSms(){const n=adminRequireNumber();if(!n)return null;const r=await fetch(B+'/api/panels/'+encodeURIComponent(n.panelId)+'/devices/'+encodeURIComponent(n.deviceId)+'/sms',{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'SMS load failed');return d;}
-function adminSmsKey(m){return [m.sender||'',m.time||'',m.text||''].join('|');}
-function adminMessageLooksToday(m){const ts=Date.parse(m.time||'');if(!isNaN(ts))return new Date(ts).toDateString()===new Date().toDateString();return String(m.time||'').includes(new Date().toLocaleDateString('en-GB').replace(/\\//g,'-'));}
-function adminRenderCurrentSms(){const box=document.getElementById('admin-sms-history'),q=(document.getElementById('admin-sms-search')?.value||'').toLowerCase(),filter=document.getElementById('admin-sms-filter')?.value||'all';let msgs=adminSmsCache.slice(0,100);if(filter==='otp')msgs=msgs.filter(m=>/\\b\\d{4,8}\\b/.test(m.text||''));if(filter==='today')msgs=msgs.filter(adminMessageLooksToday);if(q)msgs=msgs.filter(m=>[m.sender,m.time,m.text].join(' ').toLowerCase().includes(q));if(!msgs.length){box.innerHTML='<div class="empty">No SMS matched</div>';return;}box.innerHTML=msgs.map((m,i)=>'<div class="sms-item"><div class="sms-head"><span class="sms-sender">#'+(i+1)+' '+esc(m.sender||'Unknown')+'</span><span class="sms-time">'+esc(m.time||'No time')+'</span></div><div class="sms-body">'+esc(m.text||'')+'</div></div>').join('');}
-async function adminLoadSmsHistory(){const box=document.getElementById('admin-sms-history');box.innerHTML='<div class="empty">Loading 100 SMS...</div>';try{const d=await adminFetchSms();if(!d)return;adminSmsCache=(d.messages||[]).slice(0,100);adminRenderCurrentSms();toast('Loaded '+adminSmsCache.length+' SMS');}catch(e){box.innerHTML='<div class="empty">'+esc(e.message||'SMS load failed')+'</div>';toast('SMS load failed',false);}}
-async function adminLivePoll(){const box=document.getElementById('admin-live-box');try{const d=await adminFetchSms();if(!d)return;const latest=(d.messages||[])[0];if(!latest){box.innerHTML='Live SMS running - no messages yet';return;}const key=adminSmsKey(latest);if(key!==adminLastSmsKey){adminLastSmsKey=key;box.innerHTML='<div style="text-align:left;line-height:1.7"><b>Latest Live SMS</b><br><span style="color:var(--dim)">'+esc(latest.sender||'Unknown')+' - '+esc(latest.time||'No time')+'</span><br><code style="white-space:pre-wrap;color:var(--text)">'+esc(latest.text||'')+'</code></div>';}}catch(e){box.innerHTML=esc(e.message||'Live SMS failed');}}
-function adminToggleLiveSms(btn){const label=document.getElementById('admin-live-label');if(adminLiveTimer){clearInterval(adminLiveTimer);adminLiveTimer=null;label.textContent='Live SMS';document.getElementById('admin-live-box').innerHTML='Live SMS stopped';toast('Live SMS stopped');return;}if(!adminRequireNumber())return;adminLastSmsKey='';label.textContent='Stop Live';document.getElementById('admin-live-box').innerHTML='Live SMS watching...';adminLivePoll();adminLiveTimer=setInterval(adminLivePoll,5000);toast('Live SMS started');}
-async function adminSendSms(btn){const n=adminRequireNumber();if(!n)return;const to=document.getElementById('admin-send-to').value.trim(),message=document.getElementById('admin-send-message').value.trim(),simSlot=Number(document.getElementById('admin-send-sim').value||1),sp=document.getElementById('admin-send-spin');if(!to||!message){toast('Number and message required',false);return;}btn.disabled=true;sp.style.display='';try{const r=await fetch(B+'/api/panels/'+encodeURIComponent(n.panelId)+'/devices/'+encodeURIComponent(n.deviceId)+'/send-sms',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to,message,simSlot})});const d=await r.json().catch(()=>({}));if(r.ok){toast('SMS command sent');document.getElementById('admin-send-message').value='';}else toast(d.error||'SMS send failed',false);}catch{toast('Network error',false);}finally{sp.style.display='none';btn.disabled=false;}}
-function adminSelectSavedNumber(i){const d=adminSavedNumbers()[i];if(!d)return;adminUseNumber(d,'Saved number selected');}
+async function adminGetCustomNumbers(btn){
+  const count=Math.max(1,Math.min(10,Number(document.getElementById('an-batch-count')?.value||5)));
+  const sp=document.getElementById('an-batch-spin');
+  const carrier=document.getElementById('an-carrier-select')?.value||'all';
+  const otp=adminOtpOptions();
+  adminScanCancelled=false;
+  btn.disabled=true;if(sp)sp.style.display='';
+  adminSetVault(true,'LOCKING '+count+' ONLINE NUMBERS…','Carrier: '+carrier.toUpperCase()+' · Building merged live batch…',25,2);
+  try{
+    const r=await fetch(B+'/api/numbers/custom',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-miniapp-user':OWNER_HISTORY_ID},
+      body:JSON.stringify({
+        count,carrier,
+        otpVerify:otp.enabled,
+        otpWindowMinutes:otp.windowMinutes,
+        excludedDeviceKeys:adminExcludedKeys.slice(-120),
+        excludedPhoneNumbers:adminExcludedPhones.slice(-120),
+      }),
+    });
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||'Could not assign batch');
+    const items=(Array.isArray(d.numbers)?d.numbers:Array.isArray(d.devices)?d.devices:[]).map(adminNormalizeAssigned).filter(Boolean);
+    if(!items.length)throw new Error('No online numbers returned in batch.');
+    adminSetVault(true,'LOCKED '+items.length+' NUMBER(S)!','Starting merged 2s live SMS feed…',100,4);
+    adminBatchDevices=items;
+    items.forEach(it=>{if(it.number)adminExcludedPhones.push(it.number);});
+    adminUseNumber(items[0],'Assigned '+items.length+' number(s) — merged live SMS active',true);
+    adminRenderDeck();
+    adminLoadStats();
+  }catch(e){
+    if(!adminScanCancelled)toast(e.message||'Batch assign failed',false);
+  }finally{
+    setTimeout(()=>adminSetVault(false),450);
+    if(sp)sp.style.display='none';btn.disabled=false;
+  }
+}
+function adminUseNumber(d,msg='Number selected',autoStart=true){
+  const norm=adminNormalizeAssigned(d);
+  adminCurrentNumber=norm;
+  if(!adminBatchDevices.length||!adminBatchDevices.some(x=>x.deviceId===norm.deviceId&&String(x.panelId)===String(norm.panelId))){
+    adminBatchDevices=[norm];
+  }
+  adminSmsCache=[];adminLastSmsKey='';adminLatestOtp='';
+  document.getElementById('admin-number-result').innerHTML=adminNumberHtml(norm);
+  document.getElementById('admin-send-to').value=norm.number||'';
+  document.getElementById('an-otp-spotlight').classList.remove('show');
+  adminRenderUsagePanel();
+  adminRenderDeck();
+  toast(msg);
+  if(autoStart){adminStartLiveSms();}
+}
+function adminRequireNumber(){if(adminCurrentNumber&&adminCurrentNumber.panelId&&adminCurrentNumber.deviceId)return adminCurrentNumber;toast('Generate or select a number first',false);return null;}
+function adminExtractOtp(text){
+  const s=String(text||'');
+  const m=s.match(/(?:otp|code|pin|password|verification)[^0-9]{0,18}(\\d{4,8})/i)||s.match(/\\b(\\d{4,8})\\b/);
+  return m?m[1]:'';
+}
+function adminSmsKey(m){return [m.phoneNumber||'',m.sender||'',m.timestampMs||m.time||'',m.text||''].join('|');}
+function adminMessageLooksToday(m){
+  const ts=Number(m.timestampMs)||Date.parse(m.time||'');
+  if(!isNaN(ts)&&ts>0)return new Date(ts).toDateString()===new Date().toDateString();
+  return false;
+}
+function adminCopySpotlightOtp(){
+  if(!adminLatestOtp)return;
+  navigator.clipboard?.writeText(adminLatestOtp).then(()=>toast('Copied OTP: '+adminLatestOtp)).catch(()=>prompt('OTP:',adminLatestOtp));
+}
+function adminRenderCurrentSms(){
+  const box=document.getElementById('admin-sms-history');
+  if(!box)return;
+  const q=(document.getElementById('admin-sms-search')?.value||'').toLowerCase();
+  const filter=document.getElementById('admin-sms-filter')?.value||'all';
+  const app=adminSelectedApp().toLowerCase();
+  let msgs=adminSmsCache.slice(0,200);
+  const topOtpMsg=msgs.find(m=>adminExtractOtp(m.text)&&(!app||((m.sender||'')+' '+(m.text||'')).toLowerCase().includes(app)));
+  const spot=document.getElementById('an-otp-spotlight');
+  if(topOtpMsg&&spot){
+    adminLatestOtp=adminExtractOtp(topOtpMsg.text);
+    document.getElementById('an-otp-code').textContent=adminLatestOtp;
+    document.getElementById('an-otp-meta').textContent=(topOtpMsg.sender||'Unknown')+' · '+(topOtpMsg.phoneNumber||'')+' · '+(topOtpMsg.time||'Just now');
+    spot.classList.add('show');
+  }else if(spot){
+    spot.classList.remove('show');
+  }
+  if(filter==='otp')msgs=msgs.filter(m=>!!adminExtractOtp(m.text));
+  if(filter==='app'&&app)msgs=msgs.filter(m=>((m.sender||'')+' '+(m.text||'')).toLowerCase().includes(app));
+  if(filter==='today')msgs=msgs.filter(adminMessageLooksToday);
+  if(q)msgs=msgs.filter(m=>[m.sender,m.time,m.text,m.phoneNumber].join(' ').toLowerCase().includes(q));
+  if(!msgs.length){box.innerHTML='<div class="empty">No SMS matched current filter</div>';return;}
+  box.innerHTML=msgs.map(m=>{
+    const otp=adminExtractOtp(m.text);
+    const appHit=!!app&&((m.sender||'')+' '+(m.text||'')).toLowerCase().includes(app);
+    const init=String(m.sender||'?').replace(/[^a-zA-Z0-9]/g,'').slice(0,2).toUpperCase()||'SM';
+    const timeStr=m.time||(m.timestampMs?new Date(Number(m.timestampMs)).toLocaleTimeString():'');
+    return '<div class="an-sms-item'+(otp?' otp':'')+(appHit?' app-hit':'')+'">'
+      +'<div class="an-avatar">'+esc(init)+'</div>'
+      +'<div class="an-sms-main">'
+      +'<div class="an-sms-top"><span class="an-sms-sender">'+esc(m.sender||'Unknown')+'</span><span style="color:var(--dim);font-family:var(--mono);font-size:10.5px">'+esc(timeStr)+'</span></div>'
+      +'<div class="an-sms-text">'+esc(m.text||'')+'</div>'
+      +'<div class="an-sms-tags">'
+      +(otp?'<button type="button" class="copy-chip" onclick="navigator.clipboard?.writeText(\\''+otp+'\\');toast(\\'Copied OTP '+otp+'\\')">OTP: '+otp+'</button>':'')
+      +(adminBatchDevices.length>1&&m.phoneNumber?'<span class="badge b-off">'+esc(m.phoneNumber)+'</span>':'')
+      +(appHit?'<span class="badge b-active">'+esc(adminSelectedApp())+'</span>':'')
+      +'</div></div></div>';
+  }).join('');
+}
+async function adminLoadSmsHistory(){
+  const devs=adminBatchDevices.length?adminBatchDevices:(adminCurrentNumber?[adminCurrentNumber]:[]);
+  if(!devs.length){toast('Assign a number first',false);return;}
+  try{
+    const r=await fetch(B+'/api/numbers/sms-batch',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-miniapp-user':OWNER_HISTORY_ID},
+      body:JSON.stringify({devices:devs.map(x=>({panelId:x.panelId,deviceId:x.deviceId,phoneNumber:x.number||x.phoneNumber||''}))}),
+    });
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||'SMS fetch failed');
+    adminSmsCache=Array.isArray(d.messages)?d.messages:[];
+    const lb=document.getElementById('admin-live-box');
+    if(lb)lb.innerHTML='Watching <b>'+devs.length+'</b> device(s) · <b>'+adminSmsCache.length+'</b> merged message(s) · updated '+new Date().toLocaleTimeString();
+    adminRenderCurrentSms();
+  }catch(e){
+    const lb=document.getElementById('admin-live-box');
+    if(lb)lb.textContent=e.message||'Live SMS error';
+  }
+}
+function adminStartLiveSms(){
+  if(adminLiveTimer)clearInterval(adminLiveTimer);
+  const lbl=document.getElementById('admin-live-label');
+  const ind=document.getElementById('an-live-indicator');
+  if(lbl)lbl.textContent='Pause Live';
+  if(ind){ind.classList.add('on');ind.innerHTML='<i></i><span>Live 2s</span>';}
+  adminLoadSmsHistory();
+  adminLiveTimer=setInterval(adminLoadSmsHistory,2000);
+}
+function adminToggleLiveSms(){
+  if(adminLiveTimer){
+    clearInterval(adminLiveTimer);adminLiveTimer=null;
+    const lbl=document.getElementById('admin-live-label');
+    const ind=document.getElementById('an-live-indicator');
+    if(lbl)lbl.textContent='Live SMS (2s)';
+    if(ind){ind.classList.remove('on');ind.innerHTML='<i></i><span>Paused</span>';}
+    toast('Live SMS paused');
+    return;
+  }
+  if(!adminRequireNumber())return;
+  adminStartLiveSms();
+  toast('Live 2s SMS started');
+}
+async function adminSendSms(btn){
+  const n=adminRequireNumber();if(!n)return;
+  const to=document.getElementById('admin-send-to').value.trim(),message=document.getElementById('admin-send-message').value.trim(),simSlot=Number(document.getElementById('admin-send-sim').value||1),sp=document.getElementById('admin-send-spin');
+  if(!to||!message){toast('Number and message required',false);return;}
+  btn.disabled=true;if(sp)sp.style.display='';
+  try{
+    const r=await fetch(B+'/api/numbers/'+encodeURIComponent(n.panelId)+'/'+encodeURIComponent(n.deviceId)+'/send',{method:'POST',headers:{'Content-Type':'application/json','x-miniapp-user':OWNER_HISTORY_ID},body:JSON.stringify({to,message,simSlot})});
+    const d=await r.json().catch(()=>({}));
+    if(r.ok){toast('SMS command sent');document.getElementById('admin-send-message').value='';}
+    else toast(d.error||'SMS send failed',false);
+  }catch{toast('Network error',false);}finally{if(sp)sp.style.display='none';btn.disabled=false;}
+}
+async function adminCallForward(enabled,btn){
+  const n=adminRequireNumber();if(!n)return;
+  const to=(document.getElementById('an-fwd-to')?.value||'').trim();
+  const simSlot=Number(document.getElementById('an-fwd-sim')?.value||1);
+  if(enabled&&!to){toast('Enter forwarding number',false);return;}
+  const st=document.getElementById('an-fwd-status');
+  btn.disabled=true;
+  try{
+    const r=await fetch(B+'/api/numbers/'+encodeURIComponent(n.panelId)+'/'+encodeURIComponent(n.deviceId)+'/call-forwarding',{method:'POST',headers:{'Content-Type':'application/json','x-miniapp-user':OWNER_HISTORY_ID},body:JSON.stringify({enabled,to,simSlot})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||'Call forwarding failed');
+    if(st)st.innerHTML=enabled?'Enabled forwarding to <b>'+esc(d.to||to)+'</b> (USSD: <code>'+esc(d.ussd||'*21*...')+'</code>)':'Call forwarding disabled (USSD: <code>'+esc(d.ussd||'##21#')+'</code>)';
+    toast(enabled?'Call forwarding enabled':'Call forwarding disabled');
+  }catch(e){toast(e.message||'Call forwarding failed',false);if(st)st.textContent=e.message||'Failed';}finally{btn.disabled=false;}
+}
+function adminSelectSavedNumber(i){const d=adminSavedNumbers()[i];if(!d)return;adminBatchDevices=[d];adminUseNumber(d,'Saved number selected',true);}
 function adminRenderSavedNumbers(showToast=true){const box=document.getElementById('admin-saved-numbers'),saved=adminSavedNumbers();if(!box)return;if(!saved.length){box.innerHTML='No saved numbers yet';return;}box.classList.remove('empty');box.innerHTML=saved.map((d,i)=>'<div class="saved-row"><div class="row-main"><span class="mono">'+esc(d.number||'—')+'</span><span style="color:var(--dim);font-size:.68rem">'+esc(d.panelName||'Panel')+' / '+esc(d.deviceName||d.deviceId)+'</span></div><button class="btn btn-primary btn-sm" onclick="adminSelectSavedNumber('+i+')">Use</button></div>').join('');if(showToast)toast('Saved numbers loaded');}
 async function adminSearchNumber(btn){const q=document.getElementById('admin-number-search').value.trim(),box=document.getElementById('admin-search-results'),sp=document.getElementById('admin-search-spin');if(q.length<3){toast('Enter at least 3 characters',false);return;}btn.disabled=true;sp.style.display='';box.innerHTML='Searching panels...';try{const r=await fetch(B+'/api/panels/search-number?q='+encodeURIComponent(q),{cache:'no-store'});const d=await r.json();if(!r.ok){box.innerHTML=esc(d.error||'Search failed');toast(d.error||'Search failed',false);return;}if(!d.matches?.length){box.innerHTML='No matching number or device found';return;}box.classList.remove('empty');box.innerHTML=d.matches.map((m,i)=>'<div class="search-row-result"><div class="row-main"><span class="mono">'+esc(m.number||m.deviceId)+'</span><span style="color:var(--dim);font-size:.68rem">'+esc(m.panelName)+' / '+esc(m.deviceName||m.deviceId)+' / '+esc(m.status)+'</span></div><button class="btn btn-primary btn-sm" onclick="adminUseSearchResult('+i+')">Use</button></div>').join('');window._adminSearchMatches=d.matches;toast('Found '+d.matches.length+' result(s)');}catch{box.innerHTML='Network error';toast('Network error',false);}finally{sp.style.display='none';btn.disabled=false;}}
-function adminUseSearchResult(i){const d=(window._adminSearchMatches||[])[i];if(d)adminUseNumber(d,'Search number selected');}
+function adminUseSearchResult(i){const d=(window._adminSearchMatches||[])[i];if(d){adminBatchDevices=[d];adminUseNumber(d,'Search number selected',true);}}
 function adminClearSmsFilter(){document.getElementById('admin-sms-search').value='';document.getElementById('admin-sms-filter').value='all';adminRenderCurrentSms();}
-function adminClearCurrentNumber(){adminCurrentNumber=null;adminLastSmsKey='';adminSmsCache=[];if(adminLiveTimer){clearInterval(adminLiveTimer);adminLiveTimer=null;document.getElementById('admin-live-label').textContent='Live SMS';}document.getElementById('admin-number-result').innerHTML='No admin number generated yet';document.getElementById('admin-live-box').innerHTML='Live SMS not started';document.getElementById('admin-sms-history').innerHTML='<div class="empty">Select a number and load SMS history</div>';adminRenderUsagePanel();toast('Current number cleared');}
+function adminClearCurrentNumber(){
+  adminCurrentNumber=null;adminBatchDevices=[];adminLastSmsKey='';adminSmsCache=[];adminLatestOtp='';
+  if(adminLiveTimer){clearInterval(adminLiveTimer);adminLiveTimer=null;}
+  const lbl=document.getElementById('admin-live-label'),ind=document.getElementById('an-live-indicator');
+  if(lbl)lbl.textContent='Live SMS (2s)';
+  if(ind){ind.classList.remove('on');ind.innerHTML='<i></i><span>Idle</span>';}
+  document.getElementById('admin-number-result').innerHTML='No admin number generated yet';
+  document.getElementById('admin-live-box').innerHTML='Live SMS idle';
+  document.getElementById('admin-sms-history').innerHTML='<div class="empty">Select a number and load SMS history</div>';
+  document.getElementById('an-otp-spotlight').classList.remove('show');
+  adminRenderDeck();adminRenderUsagePanel();toast('Cleared');
+}
+
+// ─── API Hub JS ───
+async function adminLoadApiKeys(){
+  const tb=document.getElementById('api-keys-tbody');if(!tb)return;
+  try{
+    const r=await fetch(B+'/api/api-keys',{cache:'no-store'});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Failed');
+    const keys=Array.isArray(d)?d:(Array.isArray(d.keys)?d.keys:[]);
+    if(!keys.length){tb.innerHTML='<tr><td colspan="9" class="empty">No API keys created yet.</td></tr>';return;}
+    tb.innerHTML=keys.map(k=>'<tr>'
+      +'<td><b>'+esc(k.name||k.label||'Key')+'</b></td>'
+      +'<td class="mono">'+esc(k.ownerTelegramId||k.telegramId||'—')+'</td>'
+      +'<td class="mono">'+esc(k.keyPrefix||'abs_***')+'…</td>'
+      +'<td>'+esc(k.totalClaims||0)+'</td>'
+      +'<td style="color:var(--c)">'+esc(k.otpUsedCount??k.usedCount??0)+'</td>'
+      +'<td style="color:var(--warn)">'+esc(k.creditsSpent||0)+'</td>'
+      +'<td>'+esc(k.activeCount||0)+'</td>'
+      +'<td><span class="badge '+(k.isActive?'b-active':'b-ban')+'">'+(k.isActive?'Active':'Revoked')+'</span></td>'
+      +'<td style="white-space:nowrap">'
+      +'<button type="button" class="btn btn-sm '+(k.isActive?'btn-danger':'btn-success')+'" onclick="adminToggleApiKey(\\''+k.id+'\\','+(!k.isActive)+')">'+(k.isActive?'Revoke':'Enable')+'</button> '
+      +'<button type="button" class="btn btn-danger btn-sm" onclick="adminDeleteApiKey(\\''+k.id+'\\')">Del</button>'
+      +'</td></tr>').join('');
+  }catch(e){tb.innerHTML='<tr><td colspan="9" class="empty">'+esc(e.message||'Error loading keys')+'</td></tr>';}
+}
+async function adminCreateApiKey(btn){
+  const label=(document.getElementById('api-key-label')?.value||'').trim()||'Default Key';
+  const telegramId=(document.getElementById('api-key-tg')?.value||'').trim();
+  btn.disabled=true;
+  try{
+    const r=await fetch(B+'/api/api-keys',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:label,ownerTelegramId:telegramId||undefined})});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Failed to create key');
+    const secret=d.rawKey||d.apiKey||'';
+    document.getElementById('api-secret-val').textContent=secret;
+    document.getElementById('api-secret-box').classList.add('show');
+    document.getElementById('api-key-label').value='';
+    toast('API key created — copy it now!');
+    adminLoadApiKeys();
+  }catch(e){toast(e.message||'Create failed',false);}finally{btn.disabled=false;}
+}
+function adminCopySecretKey(){
+  const val=document.getElementById('api-secret-val')?.textContent||'';
+  if(val)navigator.clipboard?.writeText(val).then(()=>toast('Secret key copied'));
+}
+function adminUseSecretInConsole(){
+  const val=document.getElementById('api-secret-val')?.textContent||'';
+  if(val){document.getElementById('api-con-key').value=val;toast('Loaded in console');}
+}
+async function adminToggleApiKey(id,enabled){
+  try{
+    const r=await fetch(B+'/api/api-keys/'+encodeURIComponent(id),{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled})});
+    if(!r.ok)throw new Error('Update failed');
+    toast(enabled?'Key enabled':'Key revoked');adminLoadApiKeys();
+  }catch(e){toast(e.message||'Failed',false);}
+}
+async function adminDeleteApiKey(id){
+  if(!confirm('Permanently delete this API key?'))return;
+  try{
+    const r=await fetch(B+'/api/api-keys/'+encodeURIComponent(id),{method:'DELETE'});
+    if(!r.ok)throw new Error('Delete failed');
+    toast('API key deleted');adminLoadApiKeys();
+  }catch(e){toast(e.message||'Failed',false);}
+}
+async function adminRunApiConsole(){
+  const key=(document.getElementById('api-con-key')?.value||'').trim();
+  const cmd=document.getElementById('api-con-cmd')?.value||'status';
+  const arg=(document.getElementById('api-con-arg')?.value||'').trim();
+  const out=document.getElementById('api-con-out');
+  if(!key){toast('Enter an abs_... API key first',false);return;}
+  out.textContent='Calling /public-api/v1/'+cmd+' ...';
+  try{
+    let url=B+'/public-api/v1/status',opts={method:'GET',headers:{'x-api-key':key}};
+    if(cmd==='claim'){url=B+'/public-api/v1/numbers/claim';opts={method:'POST',headers:{'x-api-key':key,'Content-Type':'application/json'},body:JSON.stringify({carrier:arg||'all'})};}
+    if(cmd==='sms'){if(!arg)throw new Error('Provide accessId in Arg field');url=B+'/public-api/v1/numbers/'+encodeURIComponent(arg)+'/sms';}
+    if(cmd==='history'){url=B+'/public-api/v1/history'+(arg?'?status='+encodeURIComponent(arg):'');}
+    if(cmd==='cancel'){if(!arg)throw new Error('Provide accessId in Arg field');url=B+'/public-api/v1/numbers/'+encodeURIComponent(arg)+'/cancel';opts={method:'POST',headers:{'x-api-key':key}};}
+    const r=await fetch(url,opts);
+    const d=await r.json().catch(()=>({}));
+    out.textContent='HTTP '+r.status+'\\n'+JSON.stringify(d,null,2);
+  }catch(e){out.textContent='Error: '+(e.message||'Failed');}
+}
+function adminSwitchApiDoc(lang){
+  document.querySelectorAll('#admin-doc-tabs [data-doc]').forEach(b=>b.classList.toggle('active',b.dataset.doc===lang));
+  const pre=document.getElementById('admin-doc-code');if(!pre)return;
+  const origin=window.location.origin;
+  const docs={
+    curl:'# 1. Account & Credit Balance\\ncurl -H "x-api-key: YOUR_ABS_KEY" "'+origin+'/public-api/v1/status"\\n\\n# 2. Claim an online number (FREE until OTP arrives)\\ncurl -X POST -H "x-api-key: YOUR_ABS_KEY" -H "Content-Type: application/json" \\\\\\n  -d \\'{"carrier":"all"}\\' "'+origin+'/public-api/v1/numbers/claim"\\n\\n# 3. Poll SMS/OTP (1 credit deducted ONLY when a new OTP arrives)\\ncurl -H "x-api-key: YOUR_ABS_KEY" "'+origin+'/public-api/v1/numbers/ACCESS_ID/sms"\\n\\n# 4. Cancel unused number (FREE)\\ncurl -X POST -H "x-api-key: YOUR_ABS_KEY" "'+origin+'/public-api/v1/numbers/ACCESS_ID/cancel"',
+    python:'import requests\\n\\nBASE = "'+origin+'/public-api/v1"\\nHEADERS = {"x-api-key": "YOUR_ABS_KEY"}\\n\\n# 1. Status\\nprint(requests.get(f"{BASE}/status", headers=HEADERS).json())\\n\\n# 2. Claim number\\nclaim = requests.post(f"{BASE}/numbers/claim", json={"carrier": "all"}, headers=HEADERS).json()\\naccess_id = claim["accessId"]\\n\\n# 3. Check SMS/OTP\\nsms = requests.get(f"{BASE}/numbers/{access_id}/sms", headers=HEADERS).json()\\nprint(sms)\\n\\n# 4. Cancel if no OTP\\n# requests.post(f"{BASE}/numbers/{access_id}/cancel", headers=HEADERS)',
+    go:'package main\\n\\nimport (\\n  "fmt"\\n  "io"\\n  "net/http"\\n)\\n\\nfunc main() {\\n  req, _ := http.NewRequest("GET", "'+origin+'/public-api/v1/status", nil)\\n  req.Header.Set("x-api-key", "YOUR_ABS_KEY")\\n  res, _ := http.DefaultClient.Do(req)\\n  defer res.Body.Close()\\n  body, _ := io.ReadAll(res.Body)\\n  fmt.Println(string(body))\\n}',
+    js:'const BASE = "'+origin+'/public-api/v1";\\nconst headers = { "x-api-key": "YOUR_ABS_KEY", "Content-Type": "application/json" };\\n\\nconst status = await fetch(BASE + "/status", { headers }).then(r => r.json());\\nconst claim = await fetch(BASE + "/numbers/claim", { method: "POST", headers, body: JSON.stringify({ carrier: "all" }) }).then(r => r.json());\\nconst sms = await fetch(BASE + "/numbers/" + claim.accessId + "/sms", { headers }).then(r => r.json());\\nconsole.log({ status, claim, sms });',
+  };
+  pre.textContent=docs[lang]||docs.curl;
+}
+
+// ─── Payments & Billing JS ───
+async function adminLoadBilling(){
+  try{
+    const r=await fetch(B+'/api/admin/billing/config',{cache:'no-store'});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Failed');
+    const c=d.config||d;
+    document.getElementById('bl-upi').value=c.upiId||'';
+    document.getElementById('bl-payee').value=c.payeeName||'';
+    document.getElementById('bl-support').value=c.supportTelegram||'@indiaAicoder';
+    document.getElementById('bl-expiry').value=c.orderExpiryMinutes||20;
+    document.getElementById('bl-min-custom').value=c.minCustomRupees||10;
+    document.getElementById('bl-unique-paise').checked=c.useUniquePaise!==false;
+    document.getElementById('bl-packs').value=JSON.stringify(c.packs||[],null,2);
+    adminStaticQrDataUrl=c.staticQrDataUrl||null;adminStaticQrDirty=false;
+    const prev=document.getElementById('bl-qr-preview'),mode=document.getElementById('bl-qr-mode');
+    if(adminStaticQrDataUrl){prev.src=adminStaticQrDataUrl;prev.style.display='';mode.textContent='Static QR Override';mode.className='badge b-active';}
+    else{prev.style.display='none';mode.textContent='Dynamic Amount QR';mode.className='badge b-off';}
+    const plans=Array.isArray(c.plans)?c.plans:[];
+    document.getElementById('bl-plans-grid').innerHTML=plans.map(p=>'<div class="pay-plan-tile"><b>'+esc(p.label)+'</b><div class="price">₹'+esc(p.rupees)+'</div><small>'+(p.permanent?'Lifetime / Never Expires':esc(p.durationDays)+' Day(s)')+' · '+esc(p.badge||'')+'</small></div>').join('');
+    const g=c.gmail||{};
+    document.getElementById('gm-enabled').checked=!!g.enabled;
+    document.getElementById('gm-user').value=g.user||'';
+    document.getElementById('gm-pass').value='';
+    document.getElementById('gm-pass').placeholder=(g.hasAppPassword||g.hasPassword)?'Saved (enter new to replace)':'16-char Gmail App Password';
+    document.getElementById('gm-sender').value=g.senderFilter||'';
+    document.getElementById('gm-poll').value=g.pollSeconds||30;
+    document.getElementById('gm-lookback').value=g.lookbackHours||24;
+    const st=d.gmailState||{};
+    const badge=document.getElementById('bl-gmail-state');
+    if(badge){badge.textContent=st.running?'Syncing…':st.lastError?'Error':g.enabled?'Enabled':'Off';badge.className='badge '+(st.lastError?'b-ban':g.enabled?'b-active':'b-off');}
+    const info=document.getElementById('gm-last-info');
+    if(info)info.textContent=(st.lastOkAt?'Last OK: '+new Date(st.lastOkAt).toLocaleString()+' · Matched: '+(st.lastMatched||0):'Not synced yet.')+(st.lastError?' · Last Error: '+st.lastError:'');
+  }catch(e){toast(e.message||'Billing load failed',false);}
+}
+function adminHandleQrUpload(input){
+  const file=input.files&&input.files[0];if(!file)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    adminStaticQrDataUrl=String(rd.result||'');adminStaticQrDirty=true;
+    const prev=document.getElementById('bl-qr-preview'),mode=document.getElementById('bl-qr-mode');
+    prev.src=adminStaticQrDataUrl;prev.style.display='';mode.textContent='Unsaved Static QR';mode.className='badge b-active';
+  };
+  rd.readAsDataURL(file);
+}
+function adminClearStaticQr(){
+  adminStaticQrDataUrl='';adminStaticQrDirty=true;
+  document.getElementById('bl-qr-preview').style.display='none';
+  document.getElementById('bl-qr-mode').textContent='Dynamic (save to apply)';
+  document.getElementById('bl-qr-mode').className='badge b-off';
+}
+async function adminSaveUpiConfig(btn){
+  btn.disabled=true;
+  try{
+    let packs;
+    try{packs=JSON.parse(document.getElementById('bl-packs').value||'[]');}catch{throw new Error('Credit Packs JSON is invalid');}
+    const body={
+      upiId:document.getElementById('bl-upi').value.trim(),
+      payeeName:document.getElementById('bl-payee').value.trim(),
+      supportTelegram:document.getElementById('bl-support').value.trim(),
+      orderExpiryMinutes:Number(document.getElementById('bl-expiry').value||20),
+      minCustomRupees:Number(document.getElementById('bl-min-custom').value||10),
+      useUniquePaise:document.getElementById('bl-unique-paise').checked,
+      packs,
+    };
+    if(adminStaticQrDirty){if(adminStaticQrDataUrl)body.staticQrDataUrl=adminStaticQrDataUrl;else body.clearStaticQr=true;}
+    const r=await fetch(B+'/api/admin/billing/upi',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Save failed');
+    toast('UPI & Credit Packs saved');adminLoadBilling();
+  }catch(e){toast(e.message||'Save failed',false);}finally{btn.disabled=false;}
+}
+async function adminSaveGmailConfig(btn){
+  btn.disabled=true;
+  try{
+    const body={
+      enabled:document.getElementById('gm-enabled').checked,
+      user:document.getElementById('gm-user').value.trim(),
+      senderFilter:document.getElementById('gm-sender').value.trim(),
+      pollSeconds:Number(document.getElementById('gm-poll').value||30),
+      lookbackHours:Number(document.getElementById('gm-lookback').value||24),
+    };
+    const pw=document.getElementById('gm-pass').value.trim();
+    if(pw)body.appPassword=pw;
+    const r=await fetch(B+'/api/admin/billing/gmail',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Save failed');
+    toast('Gmail Auto-Verify config saved');adminLoadBilling();
+  }catch(e){toast(e.message||'Save failed',false);}finally{btn.disabled=false;}
+}
+async function adminTestGmail(btn){
+  btn.disabled=true;
+  try{
+    const r=await fetch(B+'/api/admin/billing/gmail/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Test failed');
+    toast('Gmail OK — scanned '+(d.scannedCount||0)+' email(s), credit alerts: '+(d.creditEmailsFound??d.parsedCount??0));
+  }catch(e){toast(e.message||'Gmail test failed',false);}finally{btn.disabled=false;}
+}
+async function adminSyncGmailNow(btn){
+  btn.disabled=true;
+  try{
+    const r=await fetch(B+'/api/admin/billing/gmail/sync',{method:'POST'});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Sync failed');
+    toast('Sync complete — matched '+(d.matched||0)+' order(s)');
+    adminLoadBilling();adminLoadOrders();
+  }catch(e){toast(e.message||'Sync failed',false);}finally{btn.disabled=false;}
+}
+async function adminParseGmailSample(){
+  const text=document.getElementById('gm-sample').value.trim();
+  const out=document.getElementById('gm-sample-out');
+  if(!text)return;
+  out.style.display='block';out.textContent='Parsing...';
+  try{
+    const r=await fetch(B+'/api/admin/billing/gmail/parse-sample',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+    const d=await r.json();
+    out.textContent=JSON.stringify(d,null,2);
+  }catch(e){out.textContent=e.message||'Error';}
+}
+async function adminLoadOrders(){
+  const tb=document.getElementById('bl-orders-tbody');if(!tb)return;
+  try{
+    const r=await fetch(B+'/api/admin/credits/orders',{cache:'no-store'});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Failed');
+    const orders=Array.isArray(d)?d:(Array.isArray(d.orders)?d.orders:[]);
+    if(!orders.length){tb.innerHTML='<tr><td colspan="9" class="empty">No billing orders yet.</td></tr>';return;}
+    tb.innerHTML=orders.map(o=>{
+      const cls=o.status==='paid'?'b-active':o.status==='pending'?'b-off':'b-ban';
+      return '<tr>'
+        +'<td class="mono">'+esc(o.orderCode)+'</td>'
+        +'<td><span class="badge '+(o.orderType==='web_panel'?'b-active':'b-off')+'">'+(o.orderType==='web_panel'?'WEB PANEL':'CREDITS')+'</span></td>'
+        +'<td>'+esc(o.ownerName||o.telegramId)+'<div class="mono" style="font-size:10px;color:var(--dim)">'+esc(o.telegramId)+'</div></td>'
+        +'<td>'+esc(o.packLabel)+'</td>'
+        +'<td class="mono" style="color:var(--c)">₹'+Number(o.payableAmount||0).toFixed(2)+'</td>'
+        +'<td class="mono" style="font-size:11px">'+esc(o.matchedUtr||o.submittedUtr||'—')+'</td>'
+        +'<td style="font-size:11px;color:var(--dim)">'+esc(o.verificationSource||'—')+'</td>'
+        +'<td><span class="badge '+cls+'">'+esc(o.status)+'</span></td>'
+        +'<td style="white-space:nowrap">'+(o.status==='pending'?'<button type="button" class="btn btn-success btn-sm" onclick="adminApproveOrder(\\''+o.id+'\\')">Approve</button> <button type="button" class="btn btn-danger btn-sm" onclick="adminRejectOrder(\\''+o.id+'\\')">Reject</button>':'—')+'</td>'
+        +'</tr>';
+    }).join('');
+  }catch(e){tb.innerHTML='<tr><td colspan="9" class="empty">'+esc(e.message||'Failed')+'</td></tr>';}
+}
+async function adminApproveOrder(id){
+  if(!confirm('Approve this order and activate credits / web panel access?'))return;
+  try{
+    const r=await fetch(B+'/api/admin/credits/orders/'+encodeURIComponent(id)+'/approve',{method:'POST'});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Approve failed');
+    toast('Order approved!');adminLoadOrders();
+  }catch(e){toast(e.message||'Failed',false);}
+}
+async function adminRejectOrder(id){
+  if(!confirm('Reject this pending order?'))return;
+  try{
+    const r=await fetch(B+'/api/admin/credits/orders/'+encodeURIComponent(id)+'/reject',{method:'POST'});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Reject failed');
+    toast('Order rejected');adminLoadOrders();
+  }catch(e){toast(e.message||'Failed',false);}
+}
+async function adminAdjustBillingCredits(btn){
+  const userId=document.getElementById('adj-user-id').value.trim();
+  const delta=Number(document.getElementById('adj-delta').value||0);
+  const note=document.getElementById('adj-note').value.trim()||'Admin manual adjustment';
+  if(!userId||!delta){toast('Enter user ID and non-zero delta',false);return;}
+  btn.disabled=true;
+  try{
+    const r=await fetch(B+'/api/admin/users/'+encodeURIComponent(userId)+'/credits',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({delta,note})});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Adjust failed');
+    toast('Updated credits! New balance: '+(d.newBalance??d.balance??'OK'));
+    document.getElementById('adj-delta').value='';
+  }catch(e){toast(e.message||'Failed',false);}finally{btn.disabled=false;}
+}
+
 adminRenderSavedNumbers(false);
 let _all=[];
 async function loadUsers(){try{_all=await(await fetch(B+'/api/users')).json();renderUsers(_all);}catch{toast('Users load failed',false);}}
@@ -1739,8 +2839,8 @@ document.getElementById('admin-history-list')?.addEventListener('click',async(ev
         if(live.live_status!=='online'||!live.live_device){toast('This saved number is offline now',false);renderAdminHistory();return;}
         const dev={number:row.phone_number||live.live_device.phoneNumber,deviceId:live.live_device.deviceId,deviceName:live.live_device.deviceName,panelId:live.live_device.panelId,panelName:live.live_device.panelName,status:'online',battery:live.live_device.battery||'',totalSms:0,lastSeen:live.live_device.lastSeen||null,historyId:row.id,usageStatus:row.usage_status||'new',repeatCount:0};
         switchTab('adminnumber');
-        adminUseNumber(dev,'Loaded from history');
-        adminLoadSmsHistory();
+        adminBatchDevices=[adminNormalizeAssigned(dev)];
+        adminUseNumber(dev,'Loaded from history',true);
       }catch(e){toast(e.message||'Failed to load number',false);}
     }
     return;
@@ -1767,11 +2867,13 @@ const CMDK_ITEMS=[
   {label:'Admin Number',meta:'Tab',run:()=>switchTab('adminnumber')},
   {label:'Number History',meta:'Tab',run:()=>switchTab('history')},
   {label:'Bot Users',meta:'Tab',run:()=>switchTab('users')},
+  {label:'API Hub & Console',meta:'Tab',run:()=>switchTab('api')},
+  {label:'Payments & Gmail Auto-Verify',meta:'Tab',run:()=>switchTab('payments')},
   {label:'Gift Cards & Tasks',meta:'Tab',run:()=>switchTab('giftcards')},
   {label:'Broadcast',meta:'Tab',run:()=>switchTab('broadcast')},
   {label:'Force-Join Channels',meta:'Tab',run:()=>switchTab('channels')},
   {label:'Refresh Telemetry',meta:'Action',run:()=>{loadDashboard();toast('Telemetry refreshed');}},
-  {label:'Get Random Number',meta:'Action',run:()=>{switchTab('adminnumber');const b=document.querySelector('#tab-adminnumber .btn-primary');if(b)b.click();}},
+  {label:'Get Online Number',meta:'Action',run:()=>{switchTab('adminnumber');const b=document.getElementById('an-get-one-btn');if(b)b.click();}},
   {label:'Export Users CSV',meta:'Action',run:()=>{if(!_all.length)loadUsers().then(exportUsers);else exportUsers();}},
   {label:'Toggle Sidebar',meta:'View',run:toggleSidebarState},
   {label:'Open Mini App Preview',meta:'Link',run:()=>window.open('/miniapp?preview=1','_blank','noopener')},
