@@ -2792,3 +2792,36 @@ h3 { text-transform: uppercase; letter-spacing: 0.045em; }
 }
 @media (max-width: 370px) { .temp-brand-name { font-size: 0.8rem; } .live-pill .live-orb { display: none; } }
 @media (max-width: 430px) { .live-copy .pill-count { display: none; } }
+
+/* ── Round 4: floating Contact button (bottom-right) + Telegram profile photo ── */
+.contact-fab {
+  position: fixed;
+  right: max(12px, calc((100vw - 600px) / 2 + 6px));
+  bottom: calc(max(8px, env(safe-area-inset-bottom)) + 62px + 14px);
+  z-index: 3100;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 48px; padding: 0 18px 0 15px; border-radius: 999px;
+  background: linear-gradient(145deg, #3B9EF5 0%, #1A5BAA 100%);
+  color: #FFFFFF; text-decoration: none;
+  font-family: var(--font-body, "DM Sans", system-ui, sans-serif); font-weight: 700; font-size: 0.9rem; letter-spacing: 0.01em;
+  box-shadow: 0 12px 28px rgba(26,91,170,0.42), inset 0 1px 0 rgba(255,255,255,0.28);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 200ms ease;
+}
+.contact-fab svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+.contact-fab:active { transform: scale(0.95); }
+.contact-fab:focus-visible { outline: 3px solid #040C1F; outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .contact-fab:hover { box-shadow: 0 16px 34px rgba(26,91,170,0.55), inset 0 1px 0 rgba(255,255,255,0.3); } }
+/* Lock screen has no bottom bar: sit in the corner. */
+body:has(#lock-screen[style*="flex"]) .contact-fab { bottom: max(16px, env(safe-area-inset-bottom)); }
+/* Small phones: round icon button. */
+@media (max-width: 380px) {
+  .contact-fab { width: 50px; height: 50px; padding: 0; }
+  .contact-fab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* Keep the last card clear of the button. */
+main { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+
+.profile-avatar.has-photo { background: #0A1D40; }
+.profile-avatar.has-photo img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 50%; }
+@media (prefers-reduced-motion: reduce) { .contact-fab { transition: none; } }

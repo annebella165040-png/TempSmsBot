@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet"/>
-<link rel="stylesheet" href="/miniapp-ui.css"/>
+<link rel="stylesheet" href="/miniapp-ui.css?v=r4"/>
 </head>
 <body>
 
@@ -86,10 +86,6 @@
             <span class="action-icon"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></span>
             <span class="action-label">Alert</span>
           </button>
-          <a class="head-contact" id="headContact" href="https://t.me/indiaAicoder" target="_blank" rel="noopener" title="Contact @indiaAicoder on Telegram" aria-label="Contact support on Telegram, @indiaAicoder">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
-            <span>Contact</span>
-          </a>
         </div>
       </div>
     </header>
@@ -1086,7 +1082,7 @@ const FALLBACK_WP_PLANS = [
   { id: 'wp_daily', label: 'Daily Access', subtitle: '24 Hours Full Access', rupees: 199, durationDays: 1, permanent: false, badge: '1 DAY' },
   { id: 'wp_weekly', label: 'Weekly Access', subtitle: '7 Days Full Access', rupees: 999, durationDays: 7, permanent: false, badge: '7 DAYS' },
   { id: 'wp_monthly', label: 'Monthly Access', subtitle: '30 Days Full Access', rupees: 2999, durationDays: 30, permanent: false, badge: 'POPULAR' },
-  { id: 'wp_permanent', label: 'Permanent Access', subtitle: 'Lifetime Unlimited Pass', rupees: 7999, durationDays: -1, permanent: true, badge: 'LIFETIME' },
+  { id: 'wp_permanent', label: 'Permanent Access', subtitle: 'Lifetime Unlimited Pass', rupees: 9999, durationDays: -1, permanent: true, badge: 'LIFETIME' },
 ];
 
 function stopLockTimers() {
@@ -1285,7 +1281,7 @@ async function loadSession() {
       renderSnippet();
       return;
     }
-    showLockScreen('Open this mini app inside Telegram bot @' + BOT_NAME + '<br/>or buy a Web Panel Access plan (₹199 Daily / ₹999 Weekly / ₹2,999 Monthly / ₹7,999 Permanent).', 0);
+    showLockScreen('Open this mini app inside Telegram bot @' + BOT_NAME + '<br/>or buy a Web Panel Access plan (₹199 Daily / ₹999 Weekly / ₹2,999 Monthly / ₹9,999 Permanent).', 0);
     return;
   }
 
@@ -2793,6 +2789,28 @@ function copyCheckoutField(which) {
 }
 
 // ─── Profile & Obsidian Pass ─────────────────────────────────────────────────
+// Telegram profile photo: Telegram's own link first, then our server copy, else the first letter.
+function setProfileAvatar(u) {
+  const box = $('#profAvatar');
+  if (!box) return;
+  const tgUser = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initDataUnsafe && window.Telegram.WebApp.initDataUnsafe.user) || {};
+  const sources = [tgUser.photo_url, u.photoUrl].filter(Boolean);
+  if (box.dataset.src && sources.indexOf(box.dataset.src) !== -1 && box.querySelector('img')) return;
+  box.textContent = (u.firstName || 'A').slice(0, 1).toUpperCase();
+  box.classList.remove('has-photo');
+  const tryNext = (i) => {
+    if (i >= sources.length) return;
+    const img = new Image();
+    img.alt = '';
+    img.decoding = 'async';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => { box.textContent = ''; box.appendChild(img); box.classList.add('has-photo'); box.dataset.src = sources[i]; };
+    img.onerror = () => tryNext(i + 1);
+    img.src = sources[i];
+  };
+  tryNext(0);
+}
+
 function renderProfile() {
   if (!state.user) return;
   const u = state.user;
@@ -2804,7 +2822,7 @@ function renderProfile() {
   $('#h-credits').textContent = cr.toLocaleString();
   const hcp = $('#head-credits-pill');
   if (hcp) hcp.textContent = cr.toLocaleString() + ' cr';
-  $('#profAvatar').textContent = (u.firstName || 'A').slice(0, 1).toUpperCase();
+  setProfileAvatar(u);
 
   const refCode = u.referralCode || ('AB' + String(u.telegramId || '').slice(-6));
   const refLink = 'https://t.me/' + BOT_NAME + '?start=' + encodeURIComponent(refCode);
@@ -3444,5 +3462,9 @@ loadSession();
     if(filt) filt.addEventListener('input',syncRad); syncRad(); }
 })();
 </script>
+<a class="contact-fab" id="headContact" href="https://t.me/indiaAicoder" target="_blank" rel="noopener" title="Contact @indiaAicoder on Telegram" aria-label="Contact support on Telegram, @indiaAicoder">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+  <span>Contact</span>
+</a>
 </body>
 </html>

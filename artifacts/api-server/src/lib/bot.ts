@@ -21,10 +21,13 @@ import { loadForceJoinChannels, type ForceJoinChannel } from "./forceJoinChannel
 import {
   WEB_PANEL_PLANS,
   approveBillingOrderAtomic,
+  buildUpiUri,
   createBillingOrder,
   findBillingOrderById,
   getPublicAppBaseUrl,
+  isGmailAutoVerifyOn,
   isPermanentExpiry,
+  makeUpiQrPng,
   readBillingConfig,
   runGmailPaymentSync,
   setTelegramNotifyHandler,
@@ -96,6 +99,12 @@ async function getPaymentSettings(): Promise<PaymentSettings> {
   for (const row of result.rows) {
     const key = row.key.replace(/^payment\./, "") as keyof PaymentSettings;
     if (key in settings) settings[key] = row.value;
+  }
+  // Bot and mini app use one UPI ID: admin Billing UPI → Payment UPI → default.
+  try {
+    settings.upiId = (await readBillingConfig()).upiId || settings.upiId;
+  } catch {
+    // keep the payment setting
   }
   return settings;
 }
@@ -358,6 +367,10 @@ function btn(
     : { text: sct(text), style };
 }
 
+const MAIN_MENU_TEXTS = new Set(
+  ["GET NUMBER", "WEB PANEL", "SUPPORT ( DEVELOPER )", "SEARCH NUMBER", "BUY CREDIT", "WEB PANEL ACCESS", "STATUS", "PROFILE", "GIFT CARD", "REFER & EARN"].map((label) => sct(label)),
+);
+
 function mainMenuKeyboard(): CKeyboard {
   return {
     keyboard: [
@@ -371,9 +384,6 @@ function mainMenuKeyboard(): CKeyboard {
       [
         btn("SEARCH NUMBER",         "primary", E.search2),   // 5893382531037794941
         btn("BUY CREDIT",            "success", E.buy2),      // new buy ID
-      ],
-      [
-        btn("WEB PANEL ACCESS",      "primary", E.crown),
       ],
       [
         btn("STATUS",                "primary", E.name),      // 5190806721286657692
@@ -917,6 +927,26 @@ function paymentQrUrl(settings: PaymentSettings, credits: number, price: number 
   return `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(`upi://pay?${params.toString()}`)}`;
 }
 
+// Bot credit packages (BUY CREDIT → CREDITS), same as before the Antigravity rewrite.
+const BOT_CREDIT_PACKAGES: Array<{ cb: string; credits: number; price: number }> = [
+  { cb: "buy_100", credits: 100, price: 49 },
+  { cb: "buy_500", credits: 500, price: 199 },
+  { cb: "buy_1000", credits: 1000, price: 349 },
+  { cb: "buy_5000", credits: 5000, price: 999 },
+];
+
+// UPI QR made on our own server (no third-party QR site); falls back to the old QR link.
+async function paymentQrPhoto(settings: PaymentSettings, credits: number, price: number | null): Promise<Buffer | string> {
+  try {
+    const cfg = await readBillingConfig();
+    const uri = buildUpiUri(settings.upiId, cfg.payeeName, price, `AnneBella ${credits} Credits`);
+    return await makeUpiQrPng(uri);
+  } catch (err) {
+    logger.warn({ err }, "Local UPI QR failed, using QR link");
+    return paymentQrUrl(settings, credits, price);
+  }
+}
+
 function paymentMethodKeyboard(settings: PaymentSettings): { inline_keyboard: any[][] } {
   return {
     inline_keyboard: [
@@ -1192,125 +1222,199 @@ function setupHandlers(bot: TelegramBot) {
     }
   });
 
+  // ─── BUY CREDIT: menu → Credits (old flow) / Web Panel Access (plans) ─────
+  const buyMenuRows: Array<Array<string | number>> = [
+    ["CREDITS", "OTP NUMBERS"],
+    ["WEB PANEL", "MINI APP ACCESS"],
+  ];
+
+  const autoVerifyOn = async (): Promise<boolean> => {
+    try {
+      return isGmailAutoVerifyOn(await readBillingConfig());
+    } catch {
+      return false;
+    }
+  };
+
+  const sendBuyMenu = async (cid: number) => {
+    const head =
+      `${em(E.buy2, "")} <b>BUY CREDIT</b>\n` +
+      `${divider()}\n\n` +
+      `${em(E.sparkle, "")} <b>WHAT DO YOU WANT TO BUY?</b>\n` +
+      `Credits se OTP numbers lo, ya Web Panel Access se Mini App unlock karo.\n\n`;
+    const tail = `\n\n${em(E.history, "")} Niche se ek option choose karo.`;
+    await streamAiDraft(cid, head + tableBlock(["OPTION", "FOR"], buyMenuRows) + tail, {
+      parse_mode: "HTML",
+      rich_markdown: head + richTableBlock(["OPTION", "FOR"], buyMenuRows, [E.credits, E.crown]) + tail,
+      reply_markup: {
+        inline_keyboard: [
+          [iBtn({ label: "CREDITS", emojiId: E.credits, cb: "buymenu_credits", style: "success" })],
+          [iBtn({ label: "WEB PANEL ACCESS", emojiId: E.crown, cb: "buymenu_webpanel", style: "primary" })],
+        ],
+      },
+    });
+  };
+
+  // Same packages, table and coloured buttons as the bot had before the Antigravity rewrite.
+  const sendCreditPackages = async (cid: number) => {
+    const auto = await autoVerifyOn();
+    const creditPackageRows: Array<Array<string | number>> = BOT_CREDIT_PACKAGES.map((p) => [String(p.credits), `₹${p.price}`]);
+    const head =
+      `${em(E.buy, "")} <b>BUY CREDITS</b>\n` +
+      `${divider()}\n\n` +
+      `${em(E.credits, "")} <b>SELECT A CREDIT PACKAGE</b>\n` +
+      `Package select karne ke baad payment method choose karo: UPI ya USDT.\n\n`;
+    const tail = auto
+      ? `\n\n${em(E.lightning, "")} UPI payment Gmail Auto-Verify se apne aap approve hota hai. USDT ka screenshot yahi bot mein bhejo.`
+      : `\n\n${em(E.history, "")} Payment complete karke screenshot yahi bot mein bhejo for approval.`;
+    await streamAiDraft(cid, head + tableBlock(["CREDIT", "PRICE"], creditPackageRows) + tail, {
+      parse_mode: "HTML",
+      rich_markdown: head + richTableBlock(["CREDIT", "PRICE"], creditPackageRows, [E.credits, E.credits, E.crown, E.fire]) + tail,
+      reply_markup: {
+        inline_keyboard: [
+          [
+            iBtn({ label: "100 CREDITS", emojiId: E.credits, cb: "buy_100", style: "success" }),
+            iBtn({ label: "500 CREDITS", emojiId: E.money, cb: "buy_500", style: "primary" }),
+          ],
+          [
+            iBtn({ label: "1000 CREDITS", emojiId: E.crown, cb: "buy_1000", style: "success" }),
+            iBtn({ label: "5000 CREDITS", emojiId: E.fire, cb: "buy_5000", style: "danger" }),
+          ],
+          [iBtn({ label: "CUSTOM CREDITS", emojiId: E.buy, cb: "buy_custom", style: "primary" })],
+        ],
+      },
+    });
+  };
+
+  const planName = (p: { label: string }) => p.label.replace(/\s*access$/i, "").toUpperCase();
+  const planValidity = (p: { permanent: boolean; durationDays: number }) =>
+    p.permanent ? "LIFETIME" : `${p.durationDays} DAY${p.durationDays === 1 ? "" : "S"}`;
+  const inr = (n: number) => `₹${Number(n).toLocaleString("en-IN")}`;
+  const WP_STYLES: Array<"success" | "primary" | "danger"> = ["success", "primary", "success", "danger"];
+  const WP_ICONS = [E.lightning, E.star, E.crown, E.fire];
+
+  // Same plans as the mini app lock screen (WEB_PANEL_PLANS).
   const sendWebPanelPlans = async (cid: number) => {
-    const planRows: Array<Array<string | number>> = WEB_PANEL_PLANS.map((p) => [
-      p.label.replace(" Access", ""),
-      `₹${p.rupees}`,
-      p.permanent ? "LIFETIME" : `${p.durationDays} DAY${p.durationDays === 1 ? "" : "S"}`,
-    ]);
+    const auto = await autoVerifyOn();
+    const planRows: Array<Array<string | number>> = WEB_PANEL_PLANS.map((p) => [planName(p), inr(p.rupees), planValidity(p)]);
+    const head =
+      `${em(E.crown, "")} <b>WEB PANEL ACCESS</b>\n` +
+      `${divider()}\n\n` +
+      `${em(E.panel, "")} <b>SELECT A PLAN</b>\n` +
+      `Mini App / Web Panel unlock karne ke liye plan choose karo, phir payment method: UPI ya USDT.\n\n`;
+    const tail = auto
+      ? `\n\n${em(E.lightning, "")} UPI payment Gmail Auto-Verify se 30–60 sec mein activate hota hai.`
+      : `\n\n${em(E.history, "")} Payment complete karke screenshot yahi bot mein bhejo for approval.`;
+    const rows: any[][] = [];
+    WEB_PANEL_PLANS.forEach((p, i) => {
+      const b = iBtn({ label: `${planName(p)} • ${inr(p.rupees)}`, emojiId: WP_ICONS[i % WP_ICONS.length], cb: `wp_plan_${p.id}`, style: WP_STYLES[i % WP_STYLES.length] });
+      if (i % 2 === 0) rows.push([b]);
+      else rows[rows.length - 1].push(b);
+    });
+    await streamAiDraft(cid, head + tableBlock(["PLAN", "PRICE", "VALIDITY"], planRows) + tail, {
+      parse_mode: "HTML",
+      rich_markdown: head + richTableBlock(["PLAN", "PRICE", "VALIDITY"], planRows, WP_ICONS) + tail,
+      reply_markup: { inline_keyboard: rows },
+    });
+  };
+
+  const sendWebPanelMethods = async (cid: number, planId: string) => {
+    const plan = WEB_PANEL_PLANS.find((p) => p.id === planId);
+    if (!plan) {
+      await send(cid, `${em(E.warn, "")} PLAN NOT FOUND. BUY CREDIT → WEB PANEL ACCESS DOBARA OPEN KARO.`, { parse_mode: "HTML" });
+      return;
+    }
+    const settings = await getPaymentSettings();
+    const auto = await autoVerifyOn();
+    const upiOk = isUpiAvailable(settings);
+    const usdtOk = isUsdtAvailable(settings);
     await streamAiDraft(
       cid,
-      `${em(E.crown, "")} <b>WEB PANEL ACCESS PLANS</b>\n${divider()}\n\n` +
-      `Mini App / Web Panel unlock karne ke liye plan choose karo.\n` +
-      `Payment UPI QR + Gmail Auto-Verify se instantly activate hota hai.\n\n` +
-      tableBlock(["PLAN", "PRICE", "VALIDITY"], planRows) +
-      `\n\n${em(E.check, "")} Select a plan below to generate your exact UPI QR:`,
+      `${em(E.buy, "")} <b>SELECT PAYMENT METHOD</b>\n${divider()}\n\n` +
+      `${em(E.crown, "")} <b>PLAN:</b> ${planName(plan)} ACCESS\n` +
+      `${em(E.timer, "")} <b>VALIDITY:</b> ${planValidity(plan)}\n` +
+      `${em(E.money, "")} <b>AMOUNT:</b> ${inr(plan.rupees)}\n\n` +
+      `${em(E.upi, "")} <b>UPI:</b> ${upiOk ? (auto ? "AVAILABLE • AUTO-VERIFY" : "AVAILABLE • ADMIN APPROVAL") : "TEMPORARILY UNAVAILABLE"}\n` +
+      `${em(E.usdt, "")} <b>USDT:</b> ${usdtOk ? "AVAILABLE • ADMIN APPROVAL" : "TEMPORARILY UNAVAILABLE"}`,
       {
         parse_mode: "HTML",
         reply_markup: {
+          inline_keyboard: [[
+            iBtn({ label: upiOk ? "UPI" : "UPI OFF", emojiId: E.upi, cb: `wppay_upi_${plan.id}`, style: upiOk ? "success" : "danger" }),
+            iBtn({ label: usdtOk ? "USDT" : "USDT OFF", emojiId: E.usdt, cb: `wppay_usdt_${plan.id}`, style: usdtOk ? "primary" : "danger" }),
+          ]],
+        },
+      },
+    );
+  };
+
+  // UPI QR for a billing order. Auto-verify ON → exact paise amount + CHECK / UPLOAD buttons;
+  // OFF → plain amount and the user just sends the screenshot for admin approval.
+  const sendBillingOrderQr = async (cid: number, order: Record<string, any>, opts: { auto?: boolean } = {}) => {
+    const auto = typeof opts.auto === "boolean" ? opts.auto : await autoVerifyOn();
+    const payable = Number(order.payableAmount || 0);
+    const payableText = `₹${payable.toLocaleString("en-IN", { minimumFractionDigits: auto ? 2 : 0, maximumFractionDigits: 2 })}`;
+    const isWeb = order.orderType === "web_panel";
+    const summary = isWeb
+      ? `${em(E.crown, "")} <b>PLAN:</b> ${escapeTelegramHtml(String(order.packLabel || "Web Panel Access").toUpperCase())}\n` +
+        `${em(E.timer, "")} <b>VALIDITY:</b> ${order.permanent ? "LIFETIME" : `${order.durationDays} DAY${Number(order.durationDays) === 1 ? "" : "S"}`}\n`
+      : `${em(E.credits, "")} <b>PACKAGE:</b> ${order.credits} CREDITS${Number(order.bonusCredits) > 0 ? ` (+${order.bonusCredits} BONUS)` : ""}\n`;
+    const caption =
+      `${em(E.buy, "")} <b>PAYMENT QR</b>\n${divider()}\n\n` +
+      summary +
+      `${em(E.money, "")} <b>${auto ? "PAY EXACT" : "AMOUNT"}:</b> <code>${payableText}</code>\n` +
+      `${em(E.upi, "")} <b>UPI:</b> <code>${escapeTelegramHtml(String(order.upiId || ""))}</code>\n` +
+      `${em(E.id, "")} <b>ORDER:</b> <code>${escapeTelegramHtml(String(order.orderCode || ""))}</code>\n\n` +
+      (auto
+        ? `${em(E.lightning, "")} <b>AUTO-VERIFY ON:</b> exact <code>${payableText}</code> pay karo (paise ke saath). 30–60 sec mein apne aap approve ho jayega.\n` +
+          `${em(E.history, "")} Approve na ho to CHECK PAYMENT dabao ya UPLOAD SCREENSHOT karo.`
+        : `${em(E.history, "")} Complete the payment and send the screenshot in this bot for manual approval.`);
+
+    const reply_markup: any = auto
+      ? {
           inline_keyboard: [
             [
-              iBtn({ label: "DAILY • ₹199", emojiId: E.lightning, cb: "wp_plan_wp_daily", style: "primary" }),
-              iBtn({ label: "WEEKLY • ₹999", emojiId: E.star, cb: "wp_plan_wp_weekly", style: "primary" }),
+              iBtn({ label: "CHECK PAYMENT", emojiId: E.refresh, cb: `verify_order_${order.id}`, style: "success" }),
+              iBtn({ label: "UPLOAD SCREENSHOT", emojiId: E.history, cb: `manual_order_${order.id}`, style: "primary" }),
             ],
-            [
-              iBtn({ label: "MONTHLY • ₹2,999", emojiId: E.crown, cb: "wp_plan_wp_monthly", style: "success" }),
-              iBtn({ label: "PERMANENT • ₹7,999", emojiId: E.fire, cb: "wp_plan_wp_permanent", style: "danger" }),
-            ],
+            [iBtn({ label: "CANCEL ORDER", emojiId: E.warn, cb: `cancel_order_${order.id}`, style: "danger" })],
           ],
-        },
-      }
-    );
-  };
+        }
+      : cancelKeyboard();
 
-  const sendBuyCreditMenu = async (cid: number) => {
-    const cfg = await readBillingConfig();
-    const packRows: Array<Array<string | number>> = cfg.packs.map((p) => [
-      `₹${p.rupees}`,
-      `${p.credits}`,
-      p.bonus > 0 ? `+${p.bonus} BONUS` : "BASE",
-    ]);
-    packRows.push([`₹${cfg.minCustomRupees}+`, "1₹ = 1 CR", "CUSTOM"]);
-
-    const inlineRows: any[][] = [];
-    for (let i = 0; i < cfg.packs.length; i += 2) {
-      const row: any[] = [];
-      for (const p of cfg.packs.slice(i, i + 2)) {
-        row.push(iBtn({
-          label: `₹${p.rupees} → ${p.credits} CR`,
-          emojiId: p.rupees >= 1000 ? E.crown : E.credits,
-          cb: `pack_${p.id}`,
-          style: p.rupees >= 1000 ? "danger" : "success",
-        }));
-      }
-      inlineRows.push(row);
-    }
-    inlineRows.push([
-      iBtn({ label: "CUSTOM ₹ AMOUNT (1₹ = 1 CR)", emojiId: E.buy, cb: "buy_custom", style: "primary" }),
-    ]);
-
-    await streamAiDraft(
-      cid,
-      `${em(E.buy, "")} <b>BUY CREDITS (1₹ = 1 CREDIT)</b>\n${divider()}\n\n` +
-      `API & Bot OTP credits — <b>1 credit ONLY when OTP arrives</b>.\n` +
-      `UPI QR payment Gmail Auto-Verify se seconds mein approve hota hai.\n\n` +
-      tableBlock(["AMOUNT", "CREDITS", "BONUS"], packRows) +
-      `\n\n${em(E.history, "")} Choose a pack below or enter a custom ₹ amount:`,
-      {
-        parse_mode: "HTML",
-        reply_markup: { inline_keyboard: inlineRows },
-      }
-    );
-  };
-
-  const sendBillingOrderQr = async (cid: number, order: Record<string, any>) => {
-    const payable = Number(order.payableAmount || 0).toFixed(2);
-    const orderType = order.orderType === "web_panel" ? "web_panel" : "credits";
-    const summaryLine = orderType === "web_panel"
-      ? `${em(E.crown, "")} <b>PLAN:</b> ${escapeTelegramHtml(String(order.packLabel || ""))} (${order.permanent ? "LIFETIME" : `${order.durationDays}d`})`
-      : `${em(E.credits, "")} <b>CREDITS:</b> ${order.credits} CR${order.bonusCredits > 0 ? ` (incl. +${order.bonusCredits} bonus)` : ""}`;
-
-    const caption =
-      `${em(E.buy, "")} <b>PAY EXACT AMOUNT VIA UPI</b>\n${divider()}\n\n` +
-      `${summaryLine}\n` +
-      `${em(E.id, "")} <b>ORDER CODE:</b> <code>${escapeTelegramHtml(String(order.orderCode || ""))}</code>\n` +
-      `${em(E.money, "")} <b>EXACT PAYABLE:</b> <code>₹${payable}</code>\n` +
-      `${em(E.upi, "")} <b>UPI ID:</b> <code>${escapeTelegramHtml(String(order.upiId || ""))}</code>\n\n` +
-      `⚠️ <b>IMPORTANT:</b> Unique paise exact <code>₹${payable}</code> pay karo for instant auto-verification!\n` +
-      `${em(E.history, "")} Payment ke baad auto-verify 30–60s mein chalega ya niche <b>CHECK PAYMENT</b> dabao.`;
-
-    const buttons: any[][] = [
-      [
-        { text: "CHECK / AUTO-VERIFY", callback_data: `verify_order_${order.id}` },
-        { text: "UPLOAD SCREENSHOT", callback_data: `manual_order_${order.id}` },
-      ],
-      [
-        { text: "CANCEL ORDER", callback_data: `cancel_order_${order.id}` },
-      ],
-    ];
-    if (orderType === "credits") {
-      const paymentSettings = await getPaymentSettings();
-      if (isUsdtAvailable(paymentSettings)) {
-        buttons.splice(1, 0, [
-          { text: "PAY VIA USDT (MANUAL)", callback_data: `usdt_order_${order.credits}_${Math.round(Number(order.baseRupees || 0))}` },
-        ]);
-      }
+    if (!auto) {
+      const proofState: PendingCreditPayment = {
+        type: "billing_proof",
+        orderId: String(order.id),
+        orderCode: String(order.orderCode || ""),
+        orderType: isWeb ? "web_panel" : "credits",
+        packLabel: String(order.packLabel || ""),
+        amount: payable,
+        credits: Number(order.credits || 0),
+      };
+      await db
+        .update(botUsersTable)
+        .set({ state: "pending_credit_payment", stateData: JSON.stringify(proofState) })
+        .where(eq(botUsersTable.telegramId, String(order.telegramId)));
     }
 
-    const qrBuf = dataUrlToBuffer(String(order.qrDataUrl || ""));
-    if (qrBuf) {
-      await sendPhoto(cid, qrBuf, {
-        caption,
-        parse_mode: "HTML",
-        reply_markup: { inline_keyboard: buttons },
-      });
+    const uri = String(order.upiUri || "");
+    const staticBuf = order.qrMode === "static" ? dataUrlToBuffer(String(order.qrDataUrl || "")) : null;
+    let photo: Buffer | string;
+    if (staticBuf) {
+      photo = staticBuf;
     } else {
-      const fallbackUrl = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(String(order.upiUri || ""))}`;
-      await sendPhoto(cid, fallbackUrl, {
-        caption,
-        parse_mode: "HTML",
-        reply_markup: { inline_keyboard: buttons },
-      });
+      try {
+        photo = await makeUpiQrPng(uri);
+      } catch {
+        photo = dataUrlToBuffer(String(order.qrDataUrl || "")) || `https://api.qrserver.com/v1/create-qr-code/?size=512x512&data=${encodeURIComponent(uri)}`;
+      }
+    }
+    try {
+      await sendPhoto(cid, photo, { caption, parse_mode: "HTML", reply_markup });
+    } catch (err) {
+      logger.warn({ err }, "QR photo with styled buttons failed, retrying without button icons");
+      await sendPhoto(cid, photo, { caption, parse_mode: "HTML", reply_markup: stripKeyboardIcons({ reply_markup }).reply_markup });
     }
   };
 
@@ -1420,7 +1524,7 @@ function setupHandlers(bot: TelegramBot) {
           if (param === "web_panel") {
             await sendWebPanelPlans(chatId);
           } else if (param === "buy_credit") {
-            await sendBuyCreditMenu(chatId);
+            await sendBuyMenu(chatId);
           }
         } else {
           await send(
@@ -1452,6 +1556,12 @@ function setupHandlers(bot: TelegramBot) {
           { parse_mode: "HTML", reply_markup: buildChannelKeyboard(liveJoined, false) }
         );
         return;
+      }
+
+      if (user.state === "pending_credit_payment" && !msg.photo?.length && !msg.document && MAIN_MENU_TEXTS.has(text)) {
+        await db.update(botUsersTable).set({ state: "main_menu", stateData: null }).where(eq(botUsersTable.id, user.id));
+        user.state = "main_menu";
+        user.stateData = null;
       }
 
       if (user.state === "pending_credit_payment") {
@@ -1493,7 +1603,9 @@ function setupHandlers(bot: TelegramBot) {
           chatId,
           `${em(E.check, "")} <b>SCREENSHOT RECEIVED</b>\n${divider()}\n\n` +
           `${em(E.refresh, "")} ${ownerNotified ? "YOUR PAYMENT IS UNDER REVIEW." : "OWNER NOTIFICATION FAILED. PLEASE CONTACT SUPPORT."}\n` +
-          `${em(E.credits, "")} CREDITS WILL BE ADDED AFTER OWNER APPROVAL.`,
+          (pending.type === "billing_proof" && pending.orderType === "web_panel"
+            ? `${em(E.crown, "")} WEB PANEL ACCESS WILL BE ACTIVATED AFTER OWNER APPROVAL.`
+            : `${em(E.credits, "")} CREDITS WILL BE ADDED AFTER OWNER APPROVAL.`),
           { parse_mode: "HTML", reply_markup: mainMenuKeyboard() as any }
         );
         return;
@@ -1913,7 +2025,7 @@ function setupHandlers(bot: TelegramBot) {
         const hasActiveWebPanel = Boolean(user.webPanelExpiresAt && user.webPanelExpiresAt > new Date());
         const webStatus = hasActiveWebPanel
           ? `${em(E.check, "")} ACTIVE - ${formatExpiryLabel(user.webPanelExpiresAt)}`
-          : `${em(E.lock, "")} LOCKED - Buy Web Panel Access (₹199 / ₹999 / ₹2,999 / ₹7,999)`;
+          : `${em(E.lock, "")} LOCKED - Buy Web Panel Access (₹199 / ₹999 / ₹2,999 / ₹9,999)`;
 
  const referralLink = `https://t.me/${BOT_LINK_USERNAME}?start=${user.referralCode}`;
 
@@ -1932,7 +2044,7 @@ function setupHandlers(bot: TelegramBot) {
           `• NEW USER = ${FREE_START_CREDITS} FREE CREDITS\n` +
           `• 1 NUMBER PURCHASE = ${NUMBER_PURCHASE_CREDITS} CREDITS\n` +
           `• HAR REFERRAL = +${REFERRAL_REWARD_CREDITS} CREDITS\n` +
-          `• WEB PANEL = PAID PLAN (₹199 Daily / ₹999 Weekly / ₹2,999 Monthly / ₹7,999 Permanent)`,
+          `• WEB PANEL = PAID PLAN (₹199 Daily / ₹999 Weekly / ₹2,999 Monthly / ₹9,999 Permanent)`,
           { parse_mode: "HTML", reply_markup: mainMenuKeyboard() as any }
         );
         return;
@@ -2030,7 +2142,7 @@ function setupHandlers(bot: TelegramBot) {
           : `LOW CREDITS - need ${NUMBER_PURCHASE_CREDITS - user.smsCredits} more`;
         const webPanel = user.webPanelExpiresAt && user.webPanelExpiresAt > new Date()
           ? `ACTIVE - ${formatExpiryLabel(user.webPanelExpiresAt)}`
-          : `LOCKED - Daily ₹199 / Weekly ₹999 / Monthly ₹2,999 / Permanent ₹7,999`;
+          : `LOCKED - Daily ₹199 / Weekly ₹999 / Monthly ₹2,999 / Permanent ₹9,999`;
         const sendSms = user.sendSmsUnlocked ? `UNLOCKED - outbound SMS enabled` : `LOCKED - complete referral requirement`;
         const usernameLine = user.username ? `@${escapeTelegramHtml(user.username)}` : "Not connected";
 
@@ -2056,7 +2168,7 @@ function setupHandlers(bot: TelegramBot) {
       }
 
       if (text === sct("BUY CREDIT")) {
-        await sendBuyCreditMenu(chatId);
+        await sendBuyMenu(chatId);
         return;
       }
 
@@ -2126,31 +2238,20 @@ function setupHandlers(bot: TelegramBot) {
       }
 
       if (user.state === "custom_credit_amount") {
-        const rupees = parseInt(text.replace(/\D/g, ""), 10);
-        const cfg = await readBillingConfig();
-        if (!Number.isFinite(rupees) || rupees < cfg.minCustomRupees || rupees > 500000) {
-          await send(
-            chatId,
-            `${em(E.warn, "")} VALID ₹ AMOUNT SEND KARO (${cfg.minCustomRupees}–500000).\nRATE: <b>₹1 = 1 CREDIT</b>\nEXAMPLE: <code>250</code>`,
-            { parse_mode: "HTML", reply_markup: cancelKeyboard() as any }
-          );
+        const credits = parseInt(text.replace(/\D/g, ""), 10);
+        if (!Number.isFinite(credits) || credits <= 0) {
+          await send(chatId, `${em(E.warn, "")} VALID CREDIT AMOUNT SEND KARO. EXAMPLE: <code>250</code>`, { parse_mode: "HTML", reply_markup: cancelKeyboard() as any });
           return;
         }
 
-        await db.update(botUsersTable).set({ state: "main_menu", stateData: null }).where(eq(botUsersTable.id, user.id));
-        try {
-          const { order } = await createBillingOrder({
-            telegramId,
-            orderType: "credits",
-            customRupees: rupees,
-            firstName: msg.from.first_name || user.firstName,
-            username: msg.from.username || user.username,
-          });
-          if (order) await sendBillingOrderQr(chatId, order);
-        } catch (err) {
-          const msgText = err instanceof Error ? err.message : "Could not create order.";
-          await send(chatId, `${em(E.warn, "")} ${escapeTelegramHtml(msgText)}`, { parse_mode: "HTML", reply_markup: mainMenuKeyboard() as any });
-        }
+        const pending: PendingCreditPayment = { type: "credit_payment", credits, price: null };
+        await db
+          .update(botUsersTable)
+          .set({ state: "pending_credit_method", stateData: JSON.stringify(pending) })
+          .where(eq(botUsersTable.id, user.id));
+
+        const paymentSettings = await getPaymentSettings();
+        await streamAiDraft(chatId, paymentMethodMessage(pending, paymentSettings), { parse_mode: "HTML", reply_markup: paymentMethodKeyboard(paymentSettings) as any });
         return;
       }
 
@@ -2378,24 +2479,96 @@ function setupHandlers(bot: TelegramBot) {
         return;
       }
 
+      if (data === "buymenu_credits") {
+        await safeAnswer("Credits");
+        await sendCreditPackages(chatId);
+        return;
+      }
+
+      if (data === "buymenu_webpanel") {
+        await safeAnswer("Web Panel Access");
+        await sendWebPanelPlans(chatId);
+        return;
+      }
+
       if (data.startsWith("wp_plan_")) {
         const planId = data.slice("wp_plan_".length);
-        await safeAnswer("Generating UPI QR...");
+        await safeAnswer("Payment method choose karo");
+        await sendWebPanelMethods(chatId, planId);
+        return;
+      }
+
+      if (data.startsWith("wppay_upi_") || data.startsWith("wppay_usdt_")) {
+        const isUpi = data.startsWith("wppay_upi_");
+        const planId = data.slice(isUpi ? "wppay_upi_".length : "wppay_usdt_".length);
+        await safeAnswer(isUpi ? "UPI selected" : "USDT selected");
         const [user] = await db.select().from(botUsersTable).where(eq(botUsersTable.telegramId, telegramId));
         if (!user) return;
+        const plan = WEB_PANEL_PLANS.find((p) => p.id === planId);
+        if (!plan) {
+          await send(chatId, `${em(E.warn, "")} PLAN NOT FOUND. BUY CREDIT → WEB PANEL ACCESS DOBARA OPEN KARO.`, { parse_mode: "HTML" });
+          return;
+        }
+        const paymentSettings = await getPaymentSettings();
+        if (isUpi && !isUpiAvailable(paymentSettings)) {
+          await send(chatId, `${em(E.warn, "")} <b>UPI TEMPORARILY UNAVAILABLE</b>\n${divider()}\n\nThodi der baad try karo ya USDT choose karo.`, { parse_mode: "HTML" });
+          return;
+        }
+        if (!isUpi && !isUsdtAvailable(paymentSettings)) {
+          await send(chatId, `${em(E.warn, "")} <b>USDT TEMPORARILY UNAVAILABLE</b>\n${divider()}\n\nThodi der baad try karo ya UPI choose karo.`, { parse_mode: "HTML" });
+          return;
+        }
+        const auto = isUpi ? await autoVerifyOn() : false;
+        let order: Record<string, any> | null = null;
         try {
-          const { order } = await createBillingOrder({
+          const created = await createBillingOrder({
             telegramId,
             orderType: "web_panel",
-            planId,
+            planId: plan.id,
+            roundAmount: !auto,
             firstName: query.from.first_name || user.firstName,
             username: query.from.username || user.username,
           });
-          if (order) await sendBillingOrderQr(chatId, order);
+          order = created.order as Record<string, any> | null;
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : "Could not create plan order.";
           await send(chatId, `${em(E.warn, "")} ${escapeTelegramHtml(errMsg)}`, { parse_mode: "HTML" });
+          return;
         }
+        if (!order) return;
+
+        if (isUpi) {
+          await sendBillingOrderQr(chatId, order, { auto });
+          return;
+        }
+
+        // USDT is checked by the admin; the screenshot goes with this order, so APPROVE activates the plan.
+        const proofState: PendingCreditPayment = {
+          type: "billing_proof",
+          orderId: String(order.id),
+          orderCode: String(order.orderCode || ""),
+          orderType: "web_panel",
+          packLabel: String(order.packLabel || plan.label),
+          amount: Number(order.payableAmount || plan.rupees),
+          credits: 0,
+        };
+        await db
+          .update(botUsersTable)
+          .set({ state: "pending_credit_payment", stateData: JSON.stringify(proofState) })
+          .where(eq(botUsersTable.id, user.id));
+        await streamAiDraft(
+          chatId,
+          `${em(E.usdt, "")} <b>USDT PAYMENT</b>\n${divider()}\n\n` +
+          `${em(E.crown, "")} <b>PLAN:</b> ${planName(plan)} ACCESS (${planValidity(plan)})\n` +
+          `${em(E.money, "")} <b>AMOUNT:</b> ${inr(plan.rupees)}\n` +
+          `${em(E.id, "")} <b>ORDER:</b> <code>${escapeTelegramHtml(String(order.orderCode || ""))}</code>\n\n` +
+          `${em(E.binance, "")} <b>BINANCE ID</b>\n<code>${paymentSettings.usdtBinanceId}</code>\n\n` +
+          `${em(E.star, "")} <b>BSC / BNB - BEP20</b>\n<code>${paymentSettings.usdtBep20Address}</code>\n\n` +
+          `${em(E.star, "")} <b>TRX / TRON - TRC20</b>\n<code>${paymentSettings.usdtTrc20Address}</code>\n\n` +
+          `${em(E.star, "")} <b>ETH / ETHEREUM - ERC20</b>\n<code>${paymentSettings.usdtErc20Address}</code>\n\n` +
+          `${em(E.history, "")} Address copy karo, payment complete karo, phir screenshot yahi bot mein bhejo for approval.`,
+          { parse_mode: "HTML", reply_markup: usdtKeyboard(paymentSettings) as any }
+        );
         return;
       }
 
@@ -2528,22 +2701,31 @@ function setupHandlers(bot: TelegramBot) {
       }
 
       if (data === "buy_custom") {
-        await safeAnswer("Custom ₹ amount");
+        await safeAnswer("Custom credits");
         const [user] = await db.select().from(botUsersTable).where(eq(botUsersTable.telegramId, telegramId));
         if (!user) return;
-        const cfg = await readBillingConfig();
         await db.update(botUsersTable).set({ state: "custom_credit_amount", stateData: null }).where(eq(botUsersTable.id, user.id));
         await send(
           chatId,
-          `${em(E.buy, "")} <b>CUSTOM CREDITS (₹1 = 1 CREDIT)</b>\n${divider()}\n\nAMOUNT IN ₹ SEND KARO (${cfg.minCustomRupees}–500000).\nEXAMPLE: <code>250</code>`,
+          `${em(E.buy, "")} <b>CUSTOM CREDITS</b>\n${divider()}\n\nCREDIT AMOUNT SEND KARO.\nEXAMPLE: <code>250</code>`,
           { parse_mode: "HTML", reply_markup: cancelKeyboard() as any }
         );
         return;
       }
 
-      if (data === "buy_100" || data === "buy_500" || data === "buy_1000" || data === "buy_5000") {
-        await safeAnswer("Packs updated");
-        await sendBuyCreditMenu(chatId);
+      const botPackage = BOT_CREDIT_PACKAGES.find((p) => p.cb === data);
+      if (botPackage) {
+        await safeAnswer("Payment method choose karo");
+        const [user] = await db.select().from(botUsersTable).where(eq(botUsersTable.telegramId, telegramId));
+        if (!user) return;
+        const pending: PendingCreditPayment = { type: "credit_payment", credits: botPackage.credits, price: botPackage.price };
+        await db
+          .update(botUsersTable)
+          .set({ state: "pending_credit_method", stateData: JSON.stringify(pending) })
+          .where(eq(botUsersTable.id, user.id));
+
+        const paymentSettings = await getPaymentSettings();
+        await send(chatId, paymentMethodMessage(pending, paymentSettings), { parse_mode: "HTML", reply_markup: paymentMethodKeyboard(paymentSettings) as any });
         return;
       }
 
@@ -2578,13 +2760,33 @@ function setupHandlers(bot: TelegramBot) {
           return;
         }
 
+        // Fixed-price package + Gmail auto-verify configured in admin → unique-amount order that verifies itself.
+        if (data === "paymethod_upi" && selectedPending.type === "credit_payment" && selectedPending.price !== null && await autoVerifyOn()) {
+          try {
+            const { order } = await createBillingOrder({
+              telegramId,
+              orderType: "credits",
+              fixedCredits: { credits: selectedPending.credits, rupees: selectedPending.price, label: `${selectedPending.credits} Credits` },
+              firstName: query.from.first_name || user.firstName,
+              username: query.from.username || user.username,
+            });
+            if (order) {
+              await db.update(botUsersTable).set({ state: "main_menu", stateData: null }).where(eq(botUsersTable.id, user.id));
+              await sendBillingOrderQr(chatId, order as Record<string, any>, { auto: true });
+              return;
+            }
+          } catch (err) {
+            logger.warn({ err, telegramId }, "Auto-verify credit order failed, falling back to manual QR");
+          }
+        }
+
         await db
           .update(botUsersTable)
           .set({ state: "pending_credit_payment", stateData: JSON.stringify(selectedPending) })
           .where(eq(botUsersTable.id, user.id));
 
         if (data === "paymethod_upi") {
-          await sendPhoto(chatId, paymentQrUrl(paymentSettings, selectedPending.credits, selectedPending.price), {
+          await sendPhoto(chatId, await paymentQrPhoto(paymentSettings, selectedPending.credits, selectedPending.price), {
           caption:
             `${em(E.buy, "")} <b>PAYMENT QR</b>\n${divider()}\n\n` +
             `${em(E.credits, "")} <b>PACKAGE:</b> ${selectedPending.credits} CREDITS\n` +

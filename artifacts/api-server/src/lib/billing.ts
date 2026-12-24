@@ -27,7 +27,7 @@ export const WEB_PANEL_PLANS: WebPanelPlan[] = [
   { id: "wp_daily", label: "Daily Access", subtitle: "24 Hours Full Access", rupees: 199, durationDays: 1, permanent: false, badge: "1 DAY" },
   { id: "wp_weekly", label: "Weekly Access", subtitle: "7 Days Full Access", rupees: 999, durationDays: 7, permanent: false, badge: "7 DAYS" },
   { id: "wp_monthly", label: "Monthly Access", subtitle: "30 Days Full Access", rupees: 2999, durationDays: 30, permanent: false, badge: "POPULAR" },
-  { id: "wp_permanent", label: "Permanent Access", subtitle: "Lifetime Unlimited Pass", rupees: 7999, durationDays: -1, permanent: true, badge: "LIFETIME" },
+  { id: "wp_permanent", label: "Permanent Access", subtitle: "Lifetime Unlimited Pass", rupees: 9999, durationDays: -1, permanent: true, badge: "LIFETIME" },
 ];
 
 export type CreditPack = {
@@ -410,20 +410,39 @@ export function pickUniquePayableAmount(baseRupees: number, takenAmounts: Set<st
   return Number(base.toFixed(2));
 }
 
-export function buildUpiPaymentUri(upiId: string, payeeName: string, amountRupees: number, orderCode: string): string {
+// UPI apps (GPay / PhonePe / Paytm) read spaces only as %20 (URLSearchParams writes "+"),
+// want "@" unescaped in pa, and may block person-to-person payments that carry a
+// merchant "tr" reference. So build the link by hand: pa, pn, am, cu, tn only.
+function upiParam(value: string): string {
+  return encodeURIComponent(value).replace(/%40/g, "@");
+}
+
+export function buildUpiUri(upiId: string, payeeName: string, amountRupees: number | null, note: string): string {
   const cleanUpi = String(upiId || "").trim();
   if (!UPI_ID_RE.test(cleanUpi)) throw Object.assign(new Error("Admin UPI ID is not configured yet"), { status: 400 });
-  const params = new URLSearchParams({
-    pa: cleanUpi,
-    pn: String(payeeName || "AnneBella TempSMS").trim().slice(0, 50),
-    am: Number(amountRupees).toFixed(2),
-    cu: "INR",
-  });
-  if (orderCode) {
-    params.set("tn", orderCode);
-    params.set("tr", orderCode);
-  }
-  return `upi://pay?${params.toString()}`;
+  const parts = [
+    `pa=${upiParam(cleanUpi)}`,
+    `pn=${upiParam(String(payeeName || "AnneBella TempSMS").replace(/[^\w .-]/g, "").trim().slice(0, 40) || "AnneBella")}`,
+  ];
+  const amount = Number(amountRupees);
+  if (amountRupees !== null && Number.isFinite(amount) && amount > 0) parts.push(`am=${amount.toFixed(2)}`);
+  parts.push("cu=INR");
+  const cleanNote = String(note || "").replace(/[^\w .-]/g, "").trim().slice(0, 50);
+  if (cleanNote) parts.push(`tn=${upiParam(cleanNote)}`);
+  return `upi://pay?${parts.join("&")}`;
+}
+
+export function buildUpiPaymentUri(upiId: string, payeeName: string, amountRupees: number, orderCode: string): string {
+  return buildUpiUri(upiId, payeeName, amountRupees, orderCode);
+}
+
+export async function makeUpiQrPng(uri: string): Promise<Buffer> {
+  return QRCode.toBuffer(uri, { type: "png", width: 640, margin: 3, errorCorrectionLevel: "M", color: { dark: "#040C1F", light: "#FFFFFF" } });
+}
+
+export function isGmailAutoVerifyOn(cfg: BillingConfig): boolean {
+  if (!cfg.gmail.enabled || !cfg.gmail.user) return false;
+  return Boolean(decryptGmailSecret(cfg.gmail.appPasswordEnc));
 }
 
 // ─── Bot User Helpers ────────────────────────────────────────────────────────
@@ -521,10 +540,10 @@ export async function attachOrderQr(order: Record<string, unknown> | null, cfg: 
   if (!uri) return { ...order, qrDataUrl: "", qrMode: "none" };
   try {
     const dataUrl = await QRCode.toDataURL(uri, {
-      width: 320,
-      margin: 2,
+      width: 512,
+      margin: 3,
       errorCorrectionLevel: "M",
-      color: { dark: "#06131c", light: "#f4faf8" },
+      color: { dark: "#040C1F", light: "#FFFFFF" },
     });
     return { ...order, qrDataUrl: dataUrl, qrMode: "dynamic" };
   } catch {
@@ -543,6 +562,10 @@ export async function createBillingOrder(input: {
   packId?: string;
   customRupees?: unknown;
   planId?: string;
+  // Bot credit packages (e.g. 100 credits for ₹49) that are not admin billing packs.
+  fixedCredits?: { credits: number; rupees: number; label?: string };
+  // Manual (screenshot) payments keep the plain price; unique paise are only needed for Gmail auto-verify.
+  roundAmount?: boolean;
   firstName?: string;
   username?: string | null;
 }) {
@@ -569,6 +592,19 @@ export async function createBillingOrder(input: {
     baseRupees = plan.rupees;
     durationDays = plan.durationDays;
     prefix = "WP";
+  } else if (input.fixedCredits) {
+    const fc = input.fixedCredits;
+    const fcCredits = Math.round(Number(fc.credits));
+    const fcRupees = Math.round(Number(fc.rupees));
+    if (!Number.isInteger(fcCredits) || fcCredits < 1 || fcCredits > 10000000 || !Number.isInteger(fcRupees) || fcRupees < 1 || fcRupees > 500000) {
+      throw Object.assign(new Error("Invalid credit package"), { status: 400 });
+    }
+    packId = `bot_${fcCredits}`;
+    packLabel = String(fc.label || `${fcCredits} Credits`).slice(0, 48);
+    baseRupees = fcRupees;
+    credits = fcCredits;
+    bonus = 0;
+    prefix = "CR";
   } else {
     const resolved = resolveCreditPurchase({
       packId: input.packId,
@@ -594,7 +630,9 @@ export async function createBillingOrder(input: {
     "SELECT payable_amount_rupees FROM billing_orders WHERE status = 'pending' AND expires_at > now()",
   );
   const taken = new Set(takenRes.rows.map((r) => Number(r.payable_amount_rupees).toFixed(2)));
-  const payable = pickUniquePayableAmount(baseRupees, taken, cfg.useUniquePaise);
+  const payable = input.roundAmount
+    ? Number(Math.round(baseRupees).toFixed(2))
+    : pickUniquePayableAmount(baseRupees, taken, cfg.useUniquePaise);
   const orderCode = `${prefix}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
   const upiUri = buildUpiPaymentUri(cfg.upiId, cfg.payeeName, payable, orderCode);
   const expiresAt = new Date(Date.now() + cfg.orderExpiryMinutes * 60_000);

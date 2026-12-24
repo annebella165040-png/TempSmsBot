@@ -577,6 +577,86 @@ router.get("/miniapp", (_req, res): void => {
   res.status(404).send("miniapp.html not found");
 });
 
+// ─── Telegram Profile Photo ──────────────────────────────────────────────────
+// The page gets a signed link to our own server; the server fetches the photo from
+// Telegram, so the bot token never reaches the browser.
+
+const avatarCache = new Map<string, { at: number; type: string; buf: Buffer | null }>();
+const AVATAR_TTL_MS = 6 * 60 * 60 * 1000;
+const AVATAR_MISS_TTL_MS = 30 * 60 * 1000;
+
+function avatarSig(telegramId: string): string {
+  return crypto
+    .createHmac("sha256", process.env.TELEGRAM_BOT_TOKEN || "no-token")
+    .update(`avatar:${telegramId}`)
+    .digest("hex")
+    .slice(0, 24);
+}
+
+function avatarUrlFor(telegramId: string): string {
+  return `/miniapp/api/avatar/${encodeURIComponent(telegramId)}?s=${avatarSig(telegramId)}`;
+}
+
+async function fetchTelegramAvatar(telegramId: string): Promise<{ type: string; buf: Buffer | null }> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return { type: "image/jpeg", buf: null };
+  const api = `https://api.telegram.org/bot${token}`;
+  try {
+    const photosRes = await fetch(`${api}/getUserProfilePhotos?user_id=${encodeURIComponent(telegramId)}&limit=1`, { signal: AbortSignal.timeout(8000) });
+    const photos = (await photosRes.json()) as { result?: { photos?: Array<Array<{ file_id: string; width?: number }>> } };
+    const sizes = photos?.result?.photos?.[0];
+    if (!Array.isArray(sizes) || !sizes.length) return { type: "image/jpeg", buf: null };
+    const sorted = [...sizes].sort((a, b) => (a.width || 0) - (b.width || 0));
+    const pick = sorted.find((s) => (s.width || 0) >= 160) || sorted[sorted.length - 1];
+    const fileRes = await fetch(`${api}/getFile?file_id=${encodeURIComponent(pick.file_id)}`, { signal: AbortSignal.timeout(8000) });
+    const file = (await fileRes.json()) as { result?: { file_path?: string } };
+    const filePath = file?.result?.file_path;
+    if (!filePath) return { type: "image/jpeg", buf: null };
+    const imgRes = await fetch(`https://api.telegram.org/file/bot${token}/${filePath}`, { signal: AbortSignal.timeout(10000) });
+    if (!imgRes.ok) return { type: "image/jpeg", buf: null };
+    const ab = await imgRes.arrayBuffer();
+    if (!ab.byteLength || ab.byteLength > 3_000_000) return { type: "image/jpeg", buf: null };
+    const headerType = imgRes.headers.get("content-type") || "";
+    const type = headerType.startsWith("image/") ? headerType : (/\.png$/i.test(filePath) ? "image/png" : "image/jpeg");
+    return { type, buf: Buffer.from(ab) };
+  } catch {
+    // Never log here: the request URLs contain the bot token.
+    return { type: "image/jpeg", buf: null };
+  }
+}
+
+router.get("/miniapp/api/avatar/:tid", async (req, res): Promise<void> => {
+  const tid = String(req.params.tid || "");
+  const sig = String(req.query.s || "");
+  if (!/^\d{3,20}$/.test(tid)) {
+    res.status(404).end();
+    return;
+  }
+  const expected = avatarSig(tid);
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+    res.status(403).end();
+    return;
+  }
+  const now = Date.now();
+  let entry = avatarCache.get(tid);
+  if (!entry || now - entry.at > (entry.buf ? AVATAR_TTL_MS : AVATAR_MISS_TTL_MS)) {
+    const got = await fetchTelegramAvatar(tid);
+    entry = { at: now, ...got };
+    avatarCache.set(tid, entry);
+    if (avatarCache.size > 3000) {
+      const oldest = avatarCache.keys().next().value;
+      if (oldest) avatarCache.delete(oldest);
+    }
+  }
+  if (!entry.buf) {
+    res.status(404).end();
+    return;
+  }
+  res.setHeader("Content-Type", entry.type);
+  res.setHeader("Cache-Control", "private, max-age=21600");
+  res.end(entry.buf);
+});
+
 // ─── Profile Endpoint ────────────────────────────────────────────────────────
 
 router.post("/miniapp/api/profile", async (req, res): Promise<void> => {
@@ -647,7 +727,7 @@ router.post("/miniapp/api/profile", async (req, res): Promise<void> => {
 
   if (!activeExpiry) {
     res.status(403).json({
-      error: "Web Panel Access is locked. Choose a plan (Daily ₹199, Weekly ₹999, Monthly ₹2,999, or Permanent ₹7,999) to unlock.",
+      error: "Web Panel Access is locked. Choose a plan (Daily ₹199, Weekly ₹999, Monthly ₹2,999, or Permanent ₹9,999) to unlock.",
       code: "WEB_PANEL_LOCKED",
       telegramId: user.telegramId,
       firstName: user.firstName,
@@ -676,6 +756,7 @@ router.post("/miniapp/api/profile", async (req, res): Promise<void> => {
     webPanelExpiresAt: activeExpiry.toISOString(),
     licenseExpiresAt: activeExpiry.toISOString(),
     plans: WEB_PANEL_PLANS,
+    photoUrl: avatarUrlFor(user.telegramId),
   });
 });
 
