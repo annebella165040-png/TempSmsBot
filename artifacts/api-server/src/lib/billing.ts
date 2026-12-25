@@ -74,12 +74,25 @@ export type OrderNotifyEvent = {
   license?: string;
   webUrl?: string;
   source: string;
+  orderId?: string;
+  matchedUtr?: string;
+  ownerChatId?: string;
+  ownerMessageId?: number;
 };
 
 let telegramNotifyHandler: ((event: OrderNotifyEvent) => Promise<void>) | null = null;
 
 export function setTelegramNotifyHandler(fn: (event: OrderNotifyEvent) => Promise<void>): void {
   telegramNotifyHandler = fn;
+}
+
+// Remembers the owner's Telegram proof card for an order, so its buttons can turn into the final status.
+export async function setOrderOwnerMessage(orderId: string | number, chatId: string | number, messageId: number): Promise<void> {
+  await ensureBillingAndApiSchema();
+  await pool.query(
+    "UPDATE billing_orders SET owner_chat_id = $2, owner_message_id = $3, updated_at = now() WHERE id = $1",
+    [Number(orderId), String(chatId), Number(messageId)],
+  );
 }
 
 // ─── Schema Bootstrap ────────────────────────────────────────────────────────
@@ -125,6 +138,8 @@ export async function ensureBillingAndApiSchema(): Promise<void> {
         updated_at timestamptz NOT NULL DEFAULT now()
       )
     `);
+    await pool.query("ALTER TABLE billing_orders ADD COLUMN IF NOT EXISTS owner_chat_id text NOT NULL DEFAULT ''");
+    await pool.query("ALTER TABLE billing_orders ADD COLUMN IF NOT EXISTS owner_message_id bigint");
     await pool.query(`
       CREATE TABLE IF NOT EXISTS credit_transactions (
         id bigserial PRIMARY KEY,
@@ -888,6 +903,13 @@ export async function approveBillingOrderAtomic(input: {
       [order.id, input.matchedUtr || "", input.matchedEmailId || "", input.source || "admin_manual"],
     );
     await client.query("COMMIT");
+    if (notifyEvent) {
+      const paidRow = updOrd.rows[0] as BillingOrderRow & { owner_chat_id?: string; owner_message_id?: string | number | null };
+      notifyEvent.orderId = String(order.id);
+      notifyEvent.matchedUtr = paidRow?.matched_utr || "";
+      notifyEvent.ownerChatId = String(paidRow?.owner_chat_id || "");
+      notifyEvent.ownerMessageId = Number(paidRow?.owner_message_id || 0) || undefined;
+    }
     resultOrder = {
       ...serializeOrder(updOrd.rows[0]),
       ...(licenseToken ? { license: licenseToken, webUrl } : {}),

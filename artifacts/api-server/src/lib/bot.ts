@@ -30,6 +30,7 @@ import {
   makeUpiQrPng,
   readBillingConfig,
   runGmailPaymentSync,
+  setOrderOwnerMessage,
   setTelegramNotifyHandler,
 } from "./billing";
 
@@ -1189,7 +1190,56 @@ function setupHandlers(bot: TelegramBot) {
     return sentAnyDraft;
   };
 
+  // Owner proof cards: once an order is decided, its APPROVE/DECLINE buttons become one status button.
+  const ownerStatusLabel = (source: string) =>
+    source.startsWith("gmail_") ? "AUTO APPROVED · GMAIL"
+      : source === "telegram_owner" ? "APPROVED BY ADMIN"
+      : "APPROVED · ADMIN PANEL";
+  const setOwnerCardStatus = async (chatId: string | number, messageId: number, label: string, ok = true) => {
+    const payload = {
+      chat_id: chatId,
+      message_id: messageId,
+      reply_markup: { inline_keyboard: [[iBtn({ label, emojiId: ok ? E.check : E.warn, cb: "noop", style: ok ? "success" : "danger" })]] },
+    };
+    try {
+      const r = await rawTelegramRequest("editMessageReplyMarkup", payload);
+      if (!r?.ok) await rawTelegramRequest("editMessageReplyMarkup", stripKeyboardIcons(payload));
+    } catch (err) {
+      logger.warn({ err, chatId, messageId }, "Owner card status update failed");
+    }
+  };
+  const notifyOwnerOfOrder = async (event: Parameters<Parameters<typeof setTelegramNotifyHandler>[0]>[0]) => {
+    const src = String(event.source || "");
+    if (event.ownerChatId && event.ownerMessageId && src !== "telegram_owner") {
+      await setOwnerCardStatus(event.ownerChatId, event.ownerMessageId, ownerStatusLabel(src));
+    }
+    if (!src.startsWith("gmail_")) return;
+    let buyer: typeof botUsersTable.$inferSelect | undefined;
+    try {
+      [buyer] = await db.select().from(botUsersTable).where(eq(botUsersTable.telegramId, String(event.telegramId)));
+    } catch {
+      buyer = undefined;
+    }
+    const isWeb = event.orderType === "web_panel";
+    const notice =
+      `${em(E.check, "")} <b>PAYMENT AUTO-APPROVED · GMAIL</b>\n${divider()}\n\n` +
+      `${em(E.profile, "")} <b>USER:</b> ${escapeTelegramHtml(buyer?.firstName || "-")}${buyer?.username ? ` (@${escapeTelegramHtml(buyer.username)})` : ""}\n` +
+      `${em(E.id, "")} <b>ID:</b> <code>${escapeTelegramHtml(String(event.telegramId))}</code>\n` +
+      `${em(E.star, "")} <b>ORDER:</b> <code>${escapeTelegramHtml(event.orderCode)}</code>\n` +
+      `${em(E.crown, "")} <b>ITEM:</b> ${escapeTelegramHtml(event.packLabel)}\n` +
+      `${em(E.money, "")} <b>AMOUNT:</b> ₹${Number(event.amountRupees).toFixed(2)}\n` +
+      (event.matchedUtr ? `${em(E.link, "")} <b>UTR:</b> <code>${escapeTelegramHtml(event.matchedUtr)}</code>\n` : "") +
+      `\n${em(E.lightning, "")} Bank email Gmail mein match ho gaya, ${isWeb ? "plan activate" : "credits add"} ho gaye. Kuch karna nahi hai.`;
+    const opts: Record<string, any> = { parse_mode: "HTML" };
+    if (event.ownerMessageId && String(event.ownerChatId) === String(OWNER_CHAT_ID)) {
+      opts.reply_to_message_id = event.ownerMessageId;
+      opts.allow_sending_without_reply = true;
+    }
+    await send(Number(OWNER_CHAT_ID), notice, opts as any).catch((err) => logger.warn({ err }, "Owner auto-approve notice failed"));
+  };
+
   setTelegramNotifyHandler(async (event) => {
+    void notifyOwnerOfOrder(event).catch((err) => logger.warn({ err }, "Owner order notice failed"));
     const cid = Number(event.telegramId);
     if (!Number.isFinite(cid)) return;
     if (event.orderType === "web_panel") {
@@ -1424,6 +1474,7 @@ function setupHandlers(bot: TelegramBot) {
     pending: PendingCreditPayment,
   ) => {
     if (pending.type === "billing_proof") {
+      const proofAuto = await autoVerifyOn();
       const caption =
         `${em(E.buy, "")} <b>MANUAL PAYMENT PROOF (${pending.orderType === "web_panel" ? "WEB PANEL" : "CREDITS"})</b>\n${divider()}\n\n` +
         `${em(E.profile, "")} <b>USER:</b> ${escapeTelegramHtml(user.firstName)}\n` +
@@ -1431,7 +1482,8 @@ function setupHandlers(bot: TelegramBot) {
         `${em(E.link, "")} <b>USERNAME:</b> ${user.username ? `@${escapeTelegramHtml(user.username)}` : "N/A"}\n` +
         `${em(E.star, "")} <b>ORDER:</b> <code>${escapeTelegramHtml(pending.orderCode)}</code>\n` +
         `${em(E.crown, "")} <b>ITEM:</b> ${escapeTelegramHtml(pending.packLabel)}\n` +
-        `${em(E.money, "")} <b>AMOUNT:</b> ₹${Number(pending.amount).toFixed(2)}`;
+        `${em(E.money, "")} <b>AMOUNT:</b> ₹${Number(pending.amount).toFixed(2)}\n` +
+        `${em(E.refresh, "")} <b>STATUS:</b> ${proofAuto ? "PENDING · GMAIL CHECKING" : "PENDING · CHECK SCREENSHOT"}`;
 
       const reply_markup = {
         inline_keyboard: [[
@@ -1439,19 +1491,29 @@ function setupHandlers(bot: TelegramBot) {
           iBtn({ label: "DECLINE ORDER", emojiId: E.warn, cb: `pay_ord_decline_${pending.orderId}`, style: "danger" }),
         ]],
       };
+      let copied: { message_id?: number } | undefined;
       try {
-        await bot.copyMessage(OWNER_CHAT_ID, proofMessage.chat.id, proofMessage.message_id, {
+        copied = (await bot.copyMessage(OWNER_CHAT_ID, proofMessage.chat.id, proofMessage.message_id, {
           caption: sc(caption),
           parse_mode: "HTML",
           reply_markup,
-        } as any);
+        } as any)) as any;
       } catch (err) {
         logger.warn({ err, ownerChatId: OWNER_CHAT_ID, userId: user.telegramId }, "HTML billing proof copy failed, retrying plain text");
-        await bot.copyMessage(OWNER_CHAT_ID, proofMessage.chat.id, proofMessage.message_id, {
+        copied = (await bot.copyMessage(OWNER_CHAT_ID, proofMessage.chat.id, proofMessage.message_id, {
           caption: stripHtmlToText(sc(caption)),
           reply_markup,
-        } as any);
+        } as any)) as any;
       }
+      if (copied?.message_id) {
+        await setOrderOwnerMessage(pending.orderId, OWNER_CHAT_ID, copied.message_id).catch((err) => logger.warn({ err }, "Could not save owner proof card"));
+        const latest = await findBillingOrderById(pending.orderId).catch(() => null);
+        if (latest && (latest.status === "verified" || latest.status === "paid")) {
+          await setOwnerCardStatus(OWNER_CHAT_ID, copied.message_id, ownerStatusLabel(String(latest.verification_source || "")));
+        }
+      }
+      // The bank email may already be in Gmail: check now so the card turns APPROVED by itself.
+      if (proofAuto) void runGmailPaymentSync({ force: false, trigger: "proof" }).catch(() => undefined);
       return;
     }
 
@@ -2601,7 +2663,7 @@ function setupHandlers(bot: TelegramBot) {
           await send(chatId, `${em(E.warn, "")} ORDER NOT FOUND.`, { parse_mode: "HTML" });
           return;
         }
-        if (existing.status === "paid") {
+        if (existing.status === "verified" || existing.status === "paid") {
           await send(chatId, `${em(E.check, "")} ORDER <code>${escapeTelegramHtml(existing.order_code)}</code> IS ALREADY VERIFIED & PAID!`, { parse_mode: "HTML" });
           return;
         }
@@ -2611,7 +2673,7 @@ function setupHandlers(bot: TelegramBot) {
         }
         const syncRes = await runGmailPaymentSync({ force: true, trigger: "bot_verify" });
         const refreshed = await findBillingOrderById(orderId);
-        if (refreshed && refreshed.status === "paid") {
+        if (refreshed && (refreshed.status === "verified" || refreshed.status === "paid")) {
           return; // telegramNotifyHandler already sends the confirmation message
         }
         await send(
@@ -2824,6 +2886,10 @@ function setupHandlers(bot: TelegramBot) {
         if (approved) {
           try {
             const res = await approveBillingOrderAtomic({ orderId, source: "telegram_owner" });
+            if (query.message) {
+              const label = res.alreadyVerified ? ownerStatusLabel(String((res.order as any)?.verificationSource || "")) : "APPROVED BY ADMIN";
+              await setOwnerCardStatus(query.message.chat.id, query.message.message_id, label);
+            }
             await send(
               chatId,
               `${em(E.check, "")} <b>${res.alreadyVerified ? "ALREADY PAID" : "ORDER APPROVED"}:</b> <code>${escapeTelegramHtml(String((res.order as any)?.orderCode || orderId))}</code>`,
@@ -2839,6 +2905,7 @@ function setupHandlers(bot: TelegramBot) {
           );
           if (upd.rows.length) {
             const row = upd.rows[0] as { telegram_id: string; order_code: string };
+            if (query.message) await setOwnerCardStatus(query.message.chat.id, query.message.message_id, "DECLINED BY ADMIN", false);
             await send(
               Number(row.telegram_id),
               `${em(E.warn, "")} <b>PAYMENT DECLINED.</b>\nORDER: <code>${escapeTelegramHtml(row.order_code)}</code>\n\nScreenshot/amount check karke dobara try karo ya @indiaAicoder se contact karo.`,
@@ -2846,6 +2913,10 @@ function setupHandlers(bot: TelegramBot) {
             ).catch(() => {});
             await send(chatId, `${em(E.warn, "")} ORDER DECLINED: <code>${escapeTelegramHtml(row.order_code)}</code>`, { parse_mode: "HTML" });
           } else {
+            const current = await findBillingOrderById(orderId).catch(() => null);
+            if (current && query.message && (current.status === "verified" || current.status === "paid")) {
+              await setOwnerCardStatus(query.message.chat.id, query.message.message_id, ownerStatusLabel(String(current.verification_source || "")));
+            }
             await send(chatId, `${em(E.warn, "")} ORDER NOT PENDING OR NOT FOUND.`, { parse_mode: "HTML" });
           }
         }
@@ -2865,6 +2936,9 @@ function setupHandlers(bot: TelegramBot) {
 
         const [targetUser] = await db.select().from(botUsersTable).where(eq(botUsersTable.telegramId, targetTelegramId));
         if (!targetUser) return;
+        if (query.message) {
+          await setOwnerCardStatus(query.message.chat.id, query.message.message_id, approved ? "APPROVED BY ADMIN" : "DECLINED BY ADMIN", approved);
+        }
 
         if (approved) {
           const newCredits = targetUser.smsCredits + credits;
