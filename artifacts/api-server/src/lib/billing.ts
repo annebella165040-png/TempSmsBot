@@ -1,5 +1,6 @@
 import { why as whyOrderOpen, matchEmailsToOrders } from "./orderMatch";
 import { newReason, whyUnread } from "./shared/payment-reason.js";
+import { claimPayment, paidFor, takeAmount } from "./shared/one-payment.js";
 import crypto from "crypto";
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
@@ -11,6 +12,7 @@ import { logger } from "./logger";
 
 // ─── Constants & Plans ───────────────────────────────────────────────────────
 
+const SITE = "Temp SMS Bot"; // the name of this bot in the list all sites share
 export const COST_PER_OTP_CREDIT = 1;
 export const PERMANENT_EXPIRY_ISO = "2099-12-31T23:59:59.000Z";
 export const PERMANENT_THRESHOLD_MS = Date.UTC(2090, 0, 1);
@@ -172,6 +174,7 @@ export async function ensureBillingAndApiSchema(): Promise<void> {
         updated_at timestamptz NOT NULL DEFAULT now()
       )
     `);
+    await pool.query("ALTER TABLE manual_credit_requests ALTER COLUMN price TYPE numeric(12,2)"); // UPI prices have paise
     await pool.query(`
       CREATE TABLE IF NOT EXISTS credit_transactions (
         id bigserial PRIMARY KEY,
@@ -442,19 +445,17 @@ export function resolveWebPanelPlan(planId: string): WebPanelPlan {
   return plan;
 }
 
-export function pickUniquePayableAmount(baseRupees: number, takenAmounts: Set<string>, useUniquePaise = true): number {
-  const base = Math.round(Number(baseRupees));
+/**
+ * What to ask for: the price with paise of its own (₹199 becomes ₹199.23), which no open payment on any Annebella site
+ * asks for. So the bank's email fits one order only.
+ */
+export async function payableFor(rupees: number): Promise<number> {
+  const base = Math.floor(Number(rupees));
   if (!Number.isFinite(base) || base < 1) throw Object.assign(new Error("Invalid payment amount"), { status: 400 });
-  if (!useUniquePaise) return Number(base.toFixed(2));
-  for (let i = 0; i < 40; i += 1) {
-    const candidate = Number((base + crypto.randomInt(1, 100) / 100).toFixed(2));
-    if (!takenAmounts.has(candidate.toFixed(2))) return candidate;
-  }
-  for (let paise = 1; paise <= 99; paise += 1) {
-    const candidate = Number((base + paise / 100).toFixed(2));
-    if (!takenAmounts.has(candidate.toFixed(2))) return candidate;
-  }
-  return Number(base.toFixed(2));
+  const cfg = await readBillingConfig();
+  if (!cfg.useUniquePaise) return base;
+  const open = await pool.query<{ amount: string }>("SELECT payable_amount_rupees AS amount FROM billing_orders WHERE status = 'pending' AND expires_at > now()");
+  return takeAmount({ site: SITE, base, busy: open.rows.map((r: { amount: string }) => r.amount), minutes: cfg.orderExpiryMinutes + 10 });
 }
 
 // UPI apps (GPay / PhonePe / Paytm) read spaces only as %20 (URLSearchParams writes "+"),
@@ -695,13 +696,7 @@ export async function createBillingOrder(input: {
     [user.telegramId],
   );
 
-  const takenRes = await pool.query<{ payable_amount_rupees: string }>(
-    "SELECT payable_amount_rupees FROM billing_orders WHERE status = 'pending' AND expires_at > now()",
-  );
-  const taken = new Set(takenRes.rows.map((r) => Number(r.payable_amount_rupees).toFixed(2)));
-  const payable = input.roundAmount
-    ? Number(Math.round(baseRupees).toFixed(2))
-    : pickUniquePayableAmount(baseRupees, taken, cfg.useUniquePaise);
+  const payable = input.roundAmount ? Math.round(baseRupees) : await payableFor(Math.round(baseRupees));
   const orderCode = `${prefix}-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
   const upiUri = buildUpiPaymentUri(cfg.upiId, cfg.payeeName, payable, orderCode);
   const expiresAt = new Date(Date.now() + cfg.orderExpiryMinutes * 60_000);
@@ -863,6 +858,9 @@ export async function approveBillingOrderAtomic(input: {
     if (order.status === "cancelled" || order.status === "rejected") {
       throw Object.assign(new Error(`Order is ${order.status}`), { status: 409 });
     }
+    // one bank payment pays for one request, on all Annebella sites together
+    const usedBy = claimPayment(`${SITE} ${order.order_code}`, { email: input.matchedEmailId, utrs: [input.matchedUtr, order.submitted_utr] });
+    if (usedBy) throw Object.assign(new Error(`This payment was already used for ${usedBy}`), { status: 409, usedBy });
 
     let userRes = await client.query("SELECT * FROM bot_users WHERE telegram_id = $1 FOR UPDATE", [order.telegram_id]);
     if (!userRes.rows[0]) {
@@ -1246,6 +1244,12 @@ export async function runGmailPaymentSync(opts: { force?: boolean; trigger?: str
     const used = new Map<string, string>(processedRes.rows.map((r: { message_key: string; order_code: string | null }) => [r.message_key, r.order_code || "of another order"]));
     // the list may have changed while the inbox was read
     const open: BillingOrderRow[] = (await pool.query<BillingOrderRow>("SELECT * FROM billing_orders WHERE status = 'pending' AND expires_at > now() ORDER BY created_at ASC")).rows;
+    // a payment that another request used, here or on an Annebella site
+    const names = new Set(open.map((o) => `${SITE} ${o.order_code}`));
+    for (const email of res.emails) {
+      const by = !used.has(email.messageKey) && paidFor({ email: email.messageKey, utrs: [email.utr] });
+      if (by && !names.has(by)) used.set(email.messageKey, by);
+    }
     const hits = matchEmailsToOrders(res.emails, open, new Set(used.keys()));
 
     for (const { email, order, by, note } of hits) {
@@ -1255,14 +1259,20 @@ export async function runGmailPaymentSync(opts: { force?: boolean; trigger?: str
         [email.messageKey, email.utr || "", email.amountRupees.toFixed(2), email.from, email.subject, order.id],
       );
       if (!insProc.rows[0]) continue;
-      await approveBillingOrderAtomic({
-        orderId: order.id,
-        source: `gmail_${by}`,
-        matchedUtr: email.utr || "",
-        matchedEmailId: email.messageKey,
-        actor: "gmail_auto",
-        gmailNote: note,
-      });
+      try {
+        await approveBillingOrderAtomic({
+          orderId: order.id,
+          source: `gmail_${by}`,
+          matchedUtr: email.utr || "",
+          matchedEmailId: email.messageKey,
+          actor: "gmail_auto",
+          gmailNote: note,
+        });
+      } catch (err) {
+        if (!(err as { usedBy?: string }).usedBy) throw err;
+        await pool.query("DELETE FROM processed_payment_emails WHERE message_key = $1", [email.messageKey]); // a site was faster; the next check says so
+        continue;
+      }
       matched += 1;
     }
     // The rest: say why on the owner's card. A clear mismatch at once, a missing email after a while.

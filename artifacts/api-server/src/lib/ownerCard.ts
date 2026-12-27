@@ -182,7 +182,7 @@ export const drawOrderCard = (orderId: string | number): Promise<BillingOrderRow
 
 // ─── Credits asked for without an order (USDT, or a custom amount) ───────────
 
-type ManualRow = { id: string; telegram_id: string; credits: number; price: number | null; pay_method: string; status: string; owner_message_id: string | null; owner_photo: string; gmail_note: string; created_at: Date };
+type ManualRow = { id: string; telegram_id: string; credits: number; price: string | null; pay_method: string; status: string; owner_message_id: string | null; owner_photo: string; gmail_note: string; created_at: Date };
 
 async function manualCard(r: ManualRow, photo: Photo): Promise<Omit<Card, "id" | "save">> {
   const [icon, said, next] = r.status === "approved" ? [EMOJI.check, "Approved by admin", `${r.credits} credits added`]

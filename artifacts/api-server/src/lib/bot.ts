@@ -31,11 +31,13 @@ import {
   setOwnerCardHandler,
   isPermanentExpiry,
   makeUpiQrPng,
+  payableFor,
   readBillingConfig,
   runGmailPaymentSync,
   setTelegramNotifyHandler,
 } from "./billing";
 import { decideManual, drawOrderCard, proofOf, sendManualCard, sendOrderCard } from "./ownerCard";
+import { rs } from "./shared/payment-reason.js";
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const BOT_USERNAME  = process.env.BOT_USERNAME  || "AnneBella_Sms_Panel_Bot";
@@ -1389,11 +1391,11 @@ function setupHandlers(bot: TelegramBot) {
   };
 
   // UPI QR for a billing order. Auto-verify ON → exact paise amount + CHECK / UPLOAD buttons;
-  // OFF → plain amount and the user just sends the screenshot for admin approval.
+  // OFF → the same exact amount and the user just sends the screenshot for admin approval.
   const sendBillingOrderQr = async (cid: number, order: Record<string, any>, opts: { auto?: boolean } = {}) => {
     const auto = typeof opts.auto === "boolean" ? opts.auto : await autoVerifyOn();
     const payable = Number(order.payableAmount || 0);
-    const payableText = `₹${payable.toLocaleString("en-IN", { minimumFractionDigits: auto ? 2 : 0, maximumFractionDigits: 2 })}`;
+    const payableText = `₹${payable.toLocaleString("en-IN", { minimumFractionDigits: payable % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
     const isWeb = order.orderType === "web_panel";
     const summary = isWeb
       ? `${em(E.crown, "")} <b>PLAN:</b> ${escapeTelegramHtml(String(order.packLabel || "Web Panel Access").toUpperCase())}\n` +
@@ -1402,7 +1404,7 @@ function setupHandlers(bot: TelegramBot) {
     const caption =
       `${em(E.buy, "")} <b>PAYMENT QR</b>\n${divider()}\n\n` +
       summary +
-      `${em(E.money, "")} <b>${auto ? "PAY EXACT" : "AMOUNT"}:</b> <code>${payableText}</code>\n` +
+      `${em(E.money, "")} <b>PAY EXACT:</b> <code>${payableText}</code>\n` +
       `${em(E.upi, "")} <b>UPI:</b> <code>${escapeTelegramHtml(String(order.upiId || ""))}</code>\n` +
       `${em(E.id, "")} <b>ORDER:</b> <code>${escapeTelegramHtml(String(order.orderCode || ""))}</code>\n\n` +
       (auto
@@ -1573,7 +1575,7 @@ function setupHandlers(bot: TelegramBot) {
         if (!msg.photo?.length && !msg.document) {
           const desc = pending.type === "billing_proof"
             ? `ORDER: <b>${escapeTelegramHtml(pending.orderCode)}</b>\nITEM: <b>${escapeTelegramHtml(pending.packLabel)}</b>\nAMOUNT: <b>₹${Number(pending.amount).toFixed(2)}</b>`
-            : `PACKAGE: <b>${pending.credits} CREDITS</b>` + (pending.price !== null ? `\nAMOUNT: <b>₹${pending.price}</b>` : "");
+            : `PACKAGE: <b>${pending.credits} CREDITS</b>` + (pending.price !== null ? `\nAMOUNT: <b>${rs(pending.price)}</b>` : "");
           await send(
             chatId,
             `${em(E.buy, "")} <b>${utr ? "UTR MIL GAYA. AB PAYMENT SCREENSHOT BHEJO." : "PAYMENT SCREENSHOT BHEJO."}</b>\n\n${desc}` +
@@ -2518,7 +2520,7 @@ function setupHandlers(bot: TelegramBot) {
             telegramId,
             orderType: "web_panel",
             planId: plan.id,
-            roundAmount: !auto,
+            roundAmount: !isUpi,
             firstName: query.from.first_name || user.firstName,
             username: query.from.username || user.username,
           });
@@ -2775,6 +2777,7 @@ function setupHandlers(bot: TelegramBot) {
           }
         }
 
+        if (data === "paymethod_upi" && selectedPending.price !== null) selectedPending.price = await payableFor(selectedPending.price);
         await db
           .update(botUsersTable)
           .set({ state: "pending_credit_payment", stateData: JSON.stringify(selectedPending) })
@@ -2785,7 +2788,7 @@ function setupHandlers(bot: TelegramBot) {
           caption:
             `${em(E.buy, "")} <b>PAYMENT QR</b>\n${divider()}\n\n` +
             `${em(E.credits, "")} <b>PACKAGE:</b> ${selectedPending.credits} CREDITS\n` +
-            `${em(E.money, "")} <b>AMOUNT:</b> ${selectedPending.price !== null ? `₹${selectedPending.price}` : "CUSTOM / MANUAL"}\n` +
+            `${em(E.money, "")} ${selectedPending.price !== null ? `<b>PAY EXACT:</b> <code>${rs(selectedPending.price)}</code>` : "<b>AMOUNT:</b> CUSTOM / MANUAL"}\n` +
             `${em(E.upi, "")} <b>UPI:</b> <code>${paymentSettings.upiId}</code>\n\n` +
             `${em(E.history, "")} Complete the payment and send the screenshot in this bot for manual approval.`,
           parse_mode: "HTML",
