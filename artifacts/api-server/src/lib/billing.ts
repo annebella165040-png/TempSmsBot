@@ -1,3 +1,5 @@
+import { why as whyOrderOpen, matchEmailsToOrders } from "./orderMatch";
+import { newReason, whyUnread } from "./shared/payment-reason.js";
 import crypto from "crypto";
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
@@ -95,6 +97,17 @@ export async function setOrderOwnerMessage(orderId: string | number, chatId: str
   );
 }
 
+// The bot draws the owner's card of an order again whenever something about the order changed.
+let ownerCardHandler: ((orderId: string) => Promise<unknown>) | null = null;
+
+export function setOwnerCardHandler(fn: (orderId: string) => Promise<unknown>): void {
+  ownerCardHandler = fn;
+}
+
+export function refreshOwnerCard(orderId: string | number): void {
+  if (ownerCardHandler) void ownerCardHandler(String(orderId)).catch((err) => logger.warn({ err, orderId }, "Owner card update failed"));
+}
+
 // ─── Schema Bootstrap ────────────────────────────────────────────────────────
 
 let schemaReady = false;
@@ -140,6 +153,25 @@ export async function ensureBillingAndApiSchema(): Promise<void> {
     `);
     await pool.query("ALTER TABLE billing_orders ADD COLUMN IF NOT EXISTS owner_chat_id text NOT NULL DEFAULT ''");
     await pool.query("ALTER TABLE billing_orders ADD COLUMN IF NOT EXISTS owner_message_id bigint");
+    await pool.query("ALTER TABLE billing_orders ADD COLUMN IF NOT EXISTS owner_photo text NOT NULL DEFAULT ''");
+    await pool.query("ALTER TABLE billing_orders ADD COLUMN IF NOT EXISTS pay_method text NOT NULL DEFAULT 'upi'");
+    await pool.query("ALTER TABLE billing_orders ADD COLUMN IF NOT EXISTS gmail_state text NOT NULL DEFAULT ''");
+    await pool.query("ALTER TABLE billing_orders ADD COLUMN IF NOT EXISTS gmail_note text NOT NULL DEFAULT ''");
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS manual_credit_requests (
+        id bigserial PRIMARY KEY,
+        telegram_id text NOT NULL,
+        credits integer NOT NULL,
+        price integer,
+        pay_method text NOT NULL DEFAULT 'upi',
+        status text NOT NULL DEFAULT 'pending',
+        owner_message_id bigint,
+        owner_photo text NOT NULL DEFAULT '',
+        gmail_note text NOT NULL DEFAULT '',
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_at timestamptz NOT NULL DEFAULT now()
+      )
+    `);
     await pool.query(`
       CREATE TABLE IF NOT EXISTS credit_transactions (
         id bigserial PRIMARY KEY,
@@ -513,6 +545,12 @@ export type BillingOrderRow = {
   updated_at: Date | string;
   owner_name?: string | null;
   owner_username?: string | null;
+  owner_chat_id: string;
+  owner_message_id: string | number | null;
+  owner_photo: string;
+  pay_method: string;
+  gmail_state: string;
+  gmail_note: string;
 };
 
 export function serializeOrder(row: BillingOrderRow | null | undefined) {
@@ -568,7 +606,23 @@ export async function attachOrderQr(order: Record<string, unknown> | null, cfg: 
 
 export async function expireStalePendingOrders(): Promise<void> {
   await ensureBillingAndApiSchema();
-  await pool.query("UPDATE billing_orders SET status = 'expired', updated_at = now() WHERE status = 'pending' AND expires_at <= now()");
+  const res = await pool.query<{ id: string; owner_message_id: string | null }>(`
+    UPDATE billing_orders SET status = 'expired', updated_at = now(),
+      gmail_note = CASE WHEN gmail_state = 'checking' THEN 'No bank email came before the order time ran out' ELSE gmail_note END,
+      gmail_state = CASE WHEN gmail_state = 'checking' THEN 'not_found' ELSE gmail_state END
+    WHERE status = 'pending' AND expires_at <= now() RETURNING id, owner_message_id`);
+  for (const row of res.rows) if (row.owner_message_id) refreshOwnerCard(row.id);
+}
+
+/** The owner said no: on Telegram or on the admin panel. Null when the order was already decided. */
+export async function rejectBillingOrder(orderId: string | number, source: "telegram_owner" | "admin_manual"): Promise<BillingOrderRow | null> {
+  await ensureBillingAndApiSchema();
+  const res = await pool.query<BillingOrderRow>(
+    "UPDATE billing_orders SET status = 'rejected', verification_source = $2, updated_at = now() WHERE id = $1 AND status IN ('pending', 'expired') RETURNING *",
+    [Number(orderId), source],
+  );
+  if (res.rows[0]) refreshOwnerCard(res.rows[0].id);
+  return res.rows[0] || null;
 }
 
 export async function createBillingOrder(input: {
@@ -783,6 +837,7 @@ export async function approveBillingOrderAtomic(input: {
   matchedUtr?: string;
   matchedEmailId?: string;
   actor?: string;
+  gmailNote?: string; // what the bank email had in common with the order
 }) {
   await ensureBillingAndApiSchema();
   const client = await pool.connect();
@@ -896,11 +951,13 @@ export async function approveBillingOrderAtomic(input: {
            matched_utr = COALESCE(NULLIF($2, ''), matched_utr),
            matched_email_id = COALESCE(NULLIF($3, ''), matched_email_id),
            verification_source = $4,
+           gmail_state = CASE WHEN $4 LIKE 'gmail%' THEN 'matched' ELSE gmail_state END,
+           gmail_note = CASE WHEN $4 LIKE 'gmail%' THEN $5 ELSE gmail_note END,
            paid_at = now(),
            updated_at = now()
        WHERE id = $1
        RETURNING *`,
-      [order.id, input.matchedUtr || "", input.matchedEmailId || "", input.source || "admin_manual"],
+      [order.id, input.matchedUtr || "", input.matchedEmailId || "", input.source || "admin_manual", input.gmailNote || ""],
     );
     await client.query("COMMIT");
     if (notifyEvent) {
@@ -1127,6 +1184,20 @@ export const gmailSyncState = {
   lastMatched: 0,
 };
 
+const NOT_FOUND_AFTER_MS = 10 * 60_000; // a missing bank email is reported on the owner's card after this
+let fetchEmails: typeof fetchRecentGmailPaymentEmails = fetchRecentGmailPaymentEmails;
+/** Only for tests: a made-up inbox. */
+export const _setGmailFetchForTests = (fn: typeof fetchRecentGmailPaymentEmails): void => { fetchEmails = fn; };
+
+/** Keeps why Gmail did not verify an open order and shows it on the owner's card, once per reason. */
+async function explainOrder(o: BillingOrderRow, why: { sure: boolean; text: string } | null): Promise<void> {
+  if (!o.owner_message_id || !o.owner_photo || o.pay_method !== "upi") return;
+  const ageMs = Date.now() - new Date(o.created_at).getTime();
+  if (!why || !newReason({ state: o.gmail_state, note: o.gmail_note, ageMs }, why, NOT_FOUND_AFTER_MS)) return;
+  const saved = await pool.query("UPDATE billing_orders SET gmail_state = 'not_found', gmail_note = $2 WHERE id = $1 AND status = 'pending' RETURNING id", [o.id, why.text]);
+  if (saved.rows[0]) refreshOwnerCard(o.id);
+}
+
 export async function runGmailPaymentSync(opts: { force?: boolean; trigger?: string } = {}) {
   if (gmailSyncState.running) return { ok: true, skipped: true, reason: "sync_in_progress", matched: 0 };
   await ensureBillingAndApiSchema();
@@ -1150,64 +1221,55 @@ export async function runGmailPaymentSync(opts: { force?: boolean; trigger?: str
       return { ok: true, scanned: 0, matched: 0, skipped: true, reason: "no_pending_orders" };
     }
 
-    const res = await fetchRecentGmailPaymentEmails({
-      gmailUser: cfg.gmail.user,
-      appPassword: pass,
-      senderFilter: cfg.gmail.senderFilter,
-      lookbackHours: 24,
-      maxMessages: 30,
-    });
+    let res: Awaited<ReturnType<typeof fetchRecentGmailPaymentEmails>>;
+    try {
+      res = await fetchEmails({
+        gmailUser: cfg.gmail.user,
+        appPassword: pass,
+        senderFilter: cfg.gmail.senderFilter,
+        lookbackHours: 24,
+        maxMessages: 30,
+      });
+    } catch (err) {
+      const text = `${(err as { responseText?: string })?.responseText || ""} ${err instanceof Error ? err.message : ""}`;
+      const why = whyUnread(/AUTHENTICATIONFAILED|Invalid credentials|authenticat/i.test(text) ? new Error("Gmail login failed") : err);
+      for (const o of pending) await explainOrder(o, why);
+      throw err;
+    }
     gmailSyncState.lastScanned = res.scannedCount;
 
     let matched = 0;
-    const processedRes = await pool.query<{ message_key: string }>("SELECT message_key FROM processed_payment_emails ORDER BY processed_at DESC LIMIT 500");
-    const seenKeys = new Set(processedRes.rows.map((r) => r.message_key));
-    const remaining = [...pending];
+    // the emails that already paid for something, and for which order
+    const processedRes = await pool.query<{ message_key: string; order_code: string | null }>(
+      "SELECT p.message_key, o.order_code FROM processed_payment_emails p LEFT JOIN billing_orders o ON o.id = p.order_id ORDER BY p.processed_at DESC LIMIT 500",
+    );
+    const used = new Map<string, string>(processedRes.rows.map((r: { message_key: string; order_code: string | null }) => [r.message_key, r.order_code || "of another order"]));
+    // the list may have changed while the inbox was read
+    const open: BillingOrderRow[] = (await pool.query<BillingOrderRow>("SELECT * FROM billing_orders WHERE status = 'pending' AND expires_at > now() ORDER BY created_at ASC")).rows;
+    const hits = matchEmailsToOrders(res.emails, open, new Set(used.keys()));
 
-    for (const email of res.emails) {
-      if (seenKeys.has(email.messageKey)) continue;
-      const emailTimeMs = email.date ? new Date(email.date).getTime() : Date.now();
-      const eligible = remaining.filter((o) => {
-        if (o.status !== "pending") return false;
-        const expMs = new Date(o.expires_at).getTime();
-        const crMs = new Date(o.created_at).getTime();
-        return !(Number.isFinite(emailTimeMs) && (expMs + 300_000 < emailTimeMs || emailTimeMs < crMs - 120_000));
-      });
-      const amtOk = (o: BillingOrderRow) => Math.abs(email.amountRupees - Number(o.payable_amount_rupees)) < 0.005;
-      let hit: BillingOrderRow | undefined;
-      let matchedBy = "";
-      if (email.orderCode) {
-        hit = eligible.find((o) => o.order_code.toUpperCase() === email.orderCode && amtOk(o));
-        if (hit) matchedBy = "order_code";
-      }
-      if (!hit && email.utr) {
-        hit = eligible.find((o) => o.submitted_utr && o.submitted_utr.toUpperCase() === email.utr && amtOk(o));
-        if (hit) matchedBy = "utr";
-      }
-      if (!hit) {
-        const exact = eligible.filter(amtOk);
-        if (exact.length === 1) { hit = exact[0]; matchedBy = "exact_amount"; }
-      }
-      if (!hit) continue;
-
+    for (const { email, order, by, note } of hits) {
       const insProc = await pool.query(
         `INSERT INTO processed_payment_emails (message_key, utr, amount_rupees, sender, subject, order_id)
          VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (message_key) DO NOTHING RETURNING id`,
-        [email.messageKey, email.utr || "", email.amountRupees.toFixed(2), email.from, email.subject, hit.id],
+        [email.messageKey, email.utr || "", email.amountRupees.toFixed(2), email.from, email.subject, order.id],
       );
       if (!insProc.rows[0]) continue;
-      seenKeys.add(email.messageKey);
       await approveBillingOrderAtomic({
-        orderId: hit.id,
-        source: `gmail_${matchedBy}`,
+        orderId: order.id,
+        source: `gmail_${by}`,
         matchedUtr: email.utr || "",
         matchedEmailId: email.messageKey,
         actor: "gmail_auto",
+        gmailNote: note,
       });
-      const rIdx = remaining.findIndex((x) => x.id === hit!.id);
-      if (rIdx >= 0) remaining.splice(rIdx, 1);
       matched += 1;
     }
+    // The rest: say why on the owner's card. A clear mismatch at once, a missing email after a while.
+    for (const { email, order } of hits) used.set(email.messageKey, order.order_code);
+    const paid = new Set(hits.map((h) => h.order.id));
+    const left = open.filter((o) => !paid.has(o.id));
+    for (const o of left) await explainOrder(o, whyOrderOpen(o, res.emails, used, left));
 
     gmailSyncState.lastMatched = matched;
     gmailSyncState.lastError = "";

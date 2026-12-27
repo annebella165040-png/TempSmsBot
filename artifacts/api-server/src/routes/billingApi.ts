@@ -36,6 +36,8 @@ import {
   parsePaymentCreditEmail,
   publicBillingConfig,
   readBillingConfig,
+  refreshOwnerCard,
+  rejectBillingOrder,
   runGmailPaymentSync,
   serializeApiAccessRow,
   serializeOrder,
@@ -211,6 +213,7 @@ router.post("/api/credits/orders/:id/cancel", asyncRoute(async (req, res) => {
     return;
   }
   await pool.query("UPDATE billing_orders SET status = 'cancelled', updated_at = now() WHERE id = $1", [row.id]);
+  refreshOwnerCard(row.id);
   const fresh = await findBillingOrderById(String(req.params.id));
   res.json({ ok: true, order: serializeOrder(fresh) });
 }));
@@ -346,7 +349,7 @@ router.post("/api/admin/credits/orders/:id/reject", adminOnly, asyncRoute(async 
     res.status(409).json({ error: "Order is already verified" });
     return;
   }
-  await pool.query("UPDATE billing_orders SET status = 'rejected', updated_at = now() WHERE id = $1", [row.id]);
+  await rejectBillingOrder(row.id, "admin_manual");
   const fresh = await findBillingOrderById(String(req.params.id));
   res.json({ ok: true, order: serializeOrder(fresh) });
 }));
