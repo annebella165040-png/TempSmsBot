@@ -1004,6 +1004,8 @@ function generatedNumberMessage(device: Awaited<ReturnType<typeof getAllActiveDe
       ["DEVICE ID", `N${device.id}`],
       ["NUMBER", displayPhone],
       ["DEVICE NAME", device.name || device.model || device.id],
+      ["OPERATOR", device.provider || "—"],
+      ["ANDROID", device.androidVersion || "—"],
       ["DATABASE", device.panelName],
       ["STATUS", "ONLINE"],
       ["BATTERY", device.battery || "—"],
@@ -1024,10 +1026,12 @@ function generatedNumberRichMessage(device: Awaited<ReturnType<typeof getAllActi
       ["DEVICE ID", `N${device.id}`],
       ["NUMBER", displayPhone],
       ["DEVICE NAME", device.name || device.model || device.id],
+      ["OPERATOR", device.provider || "—"],
+      ["ANDROID", device.androidVersion || "—"],
       ["DATABASE", device.panelName],
       ["STATUS", "ONLINE"],
       ["BATTERY", device.battery || "—"],
-    ], [E.id, E.phone, E.device, E.panel, E.online, E.battery]) +
+    ], [E.id, E.phone, E.device, E.sim, E.device, E.panel, E.online, E.battery]) +
     `\n\n${divider()}\n\n` +
     `${em(E.credits, "")} CREDITS REMAINING: <b>${creditsAfterPurchase}</b>\n` +
     `${em(E.refresh, "")} CANCEL BEFORE LIVE SMS = ${NUMBER_PURCHASE_CREDITS} CREDITS REFUND\n` +

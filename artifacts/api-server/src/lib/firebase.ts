@@ -185,6 +185,21 @@ function pickCarrierName(obj: Record<string, unknown>, fields: string[]): string
   return fallback;
 }
 
+// A record is a real device (not a thin {battery,status} presence row) when it carries any device detail field.
+const DEVICE_LIKE_FIELDS = [
+  "name", "deviceName", "modelName", "model", "device", "deviceModel", "brand", "manufacturer",
+  "androidVersion", "android", "androidV", "androidVer", "sims", "sim1", "sim2", "sms", "messages", "inbox",
+  "phoneNumber", "number", "mobNo", "mobile", "commands", "ip", "ipAddress", "storage", "deviceLocked", "__pinned",
+];
+function isDeviceLike(raw: unknown): boolean {
+  if (!raw || typeof raw !== "object") return false;
+  const r = raw as Record<string, unknown>;
+  return DEVICE_LIKE_FIELDS.some((k) => r[k] !== undefined);
+}
+// Drops a value that is really an advert handle / promo line that a spam bot wrote over the device field.
+const SPAM_VALUE_RE = /^@|t\.me\/|join\s*now|free\s*(setup|otp|number)|subscribe|^via\s+@/i;
+const deSpam = (v: string): string => (SPAM_VALUE_RE.test(v.trim()) ? "" : v);
+
 function parseDevices(
   data: unknown,
   panelId: number,
@@ -212,16 +227,15 @@ function parseDevices(
       }
     }
 
-    // Get primary phone number
-    const phoneNumber =
-      String(d.mobNo || d.phoneNumber || sims[0]?.phoneNumber || "—");
+    // Raw number stored on the device (may be junk — a @handle or a bare 0 on these panels)
+    const rawPhoneField = String(d.mobNo || d.phoneNumber || sims[0]?.phoneNumber || "").trim();
 
     // Parse battery
     const batteryRaw = d.battery || d.batteryPercent || d.batteryLevel;
     const battery = batteryRaw !== undefined ? `${batteryRaw}%` : "—";
 
-    // Parse model
-    const model = String(d.model || d.device || d.deviceModel || d.modelName || d.d_name || "—");
+    // Parse model (skip a spammed-over value)
+    const model = deSpam(String(d.model || d.device || d.deviceModel || d.modelName || d.d_name || "")) || "—";
 
     // Parse last seen — try many common field names
     const lastSeenRaw =
@@ -248,6 +262,14 @@ function parseDevices(
         ? Object.keys(smsRaw).length
         : 0;
 
+    // Real number: a valid Indian number on the device, else one read out of the SMS, else a plausible foreign one.
+    const rawDigits = rawPhoneField.replace(/\D/g, "");
+    const indianNum = /[6-9]\d{9}$/.test(rawDigits.slice(-10)) ? rawDigits.slice(-10) : "";
+    const foreignNum = !indianNum && rawDigits.length >= 7 && rawDigits.length <= 15 && !/^(\d)\1+$/.test(rawDigits)
+      ? (rawPhoneField.startsWith("+") ? rawPhoneField : rawDigits)
+      : "";
+    const phoneNumber = indianNum || extractPhoneFromSms(embeddedSms) || foreignNum || "—";
+
     // Online status
     const isFlagTrue = (val: unknown): boolean => {
       if (typeof val === "boolean") return val;
@@ -264,8 +286,10 @@ function parseDevices(
       isFlagTrue(d.isOnline) ||
       isFlagTrue(d.connected);
 
-    // Name
-    const name = String(d.name || d.deviceName || d.modelName || d.d_name || id);
+    // Name: the real device name, or — when a spam bot overwrote it with a @handle — the number instead, so the
+    // card never shows the same promo handle for every device.
+    const rawName = String(d.name || d.deviceName || d.modelName || d.d_name || id);
+    const name = deSpam(rawName) || (phoneNumber !== "—" ? phoneNumber : `Device ${id.slice(-4)}`);
 
     devices.push({
       id,
@@ -283,8 +307,8 @@ function parseDevices(
       panelName,
       sims,
       sms: embeddedSms,
-      manufacturer: String(d.manufacturer || d.brand || ""),
-      androidVersion: String(d.androidVersion || d.android_version || d.osVersion || ""),
+      manufacturer: deSpam(String(d.manufacturer || d.brand || "")),
+      androidVersion: deSpam(String(d.androidVersion || d.android_version || d.osVersion || "")),
       provider: sims.find((sim) => sim.operator)?.operator || pickCarrierName(d, DEVICE_CARRIER_FIELDS),
       networkType: String(d.networkType || d.network_type || ""),
     });
@@ -390,8 +414,48 @@ export async function fetchPanelDevices(
   panelName: string
 ): Promise<FirebaseDevice[]> {
   try {
-    const data = await firebaseFetch(firebaseUrl, secretKey, "clients");
-    return parseDevices(data, panelId, panelName);
+    // These panels split a device across nodes: "clients" holds presence (battery / online), while
+    // "devices" / "registeredDevices" hold the real details, and SMS live in a separate top-level
+    // "messages/<id>" node. Reading only "clients" (the old behaviour) lost the number, name, battery
+    // and SMS. So read every device-bearing collection, merge them by device id, and attach the SMS.
+    const get = async (p: string): Promise<Record<string, unknown>> => {
+      const data = await firebaseFetch(firebaseUrl, secretKey, p).catch((err) => {
+        if (/PERMISSION_DENIED/.test(String((err as Error).message))) throw err;
+        return null;
+      });
+      return data && typeof data === "object" && !Array.isArray(data) ? (data as Record<string, unknown>) : {};
+    };
+
+    const [clients, devices, registeredDevices, messages] = await Promise.all([
+      get("clients"), get("devices"), get("registeredDevices"), get("messages"),
+    ]);
+    const collections = [clients, devices, registeredDevices].filter((m) => Object.keys(m).length);
+    if (!collections.some((m) => Object.values(m).some(isDeviceLike))) {
+      for (const p of ["numbers", "users"]) {
+        const m = await get(p);
+        if (Object.values(m).some(isDeviceLike)) { collections.push(m); break; }
+      }
+    }
+
+    // Merge every collection by device id (a field that is set wins over an unset one).
+    const merged: Record<string, Record<string, unknown>> = {};
+    for (const m of collections) {
+      for (const [id, raw] of Object.entries(m)) {
+        if (!raw || typeof raw !== "object") continue;
+        const cur = merged[id] || (merged[id] = {});
+        for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+          if (cur[k] === undefined && v !== undefined) cur[k] = v;
+        }
+      }
+    }
+    // Attach SMS kept in the separate "messages/<id>" node to the device record.
+    for (const [id, raw] of Object.entries(merged)) {
+      if (raw.sms === undefined && raw.messages === undefined && raw.inbox === undefined && messages[id] !== undefined) {
+        raw.sms = messages[id];
+      }
+    }
+
+    return parseDevices(merged, panelId, panelName);
   } catch (err) {
     logger.error({ err, panelId }, "Failed to fetch panel devices");
     return [];
