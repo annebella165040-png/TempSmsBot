@@ -468,11 +468,11 @@ function formatSmsLog(panelName: string, device: FirebaseDevice, message: Fireba
 
 function formatSmsLogRich(panelName: string, device: FirebaseDevice, message: FirebaseSmsMessage): string {
   return (
-    `${em(E.sms)} <b>LIVE SMS RECEIVED</b>\n\n` +
+    `<h2>${em(E.sms)} ${sct("Live SMS received")}</h2>\n` +
     `${divider()}\n\n` +
     `${richLogTable(smsLogRows(panelName, device, message))}\n\n` +
     `${divider()}\n\n` +
-    `${em(E.note)} <b>MESSAGE</b>\n` +
+    `${em(E.note)} <b>${sct("Message")}</b>\n` +
     `${expandableSmsBlock(message.text)}`
   );
 }
@@ -488,7 +488,8 @@ async function collectPanelSmsLogs(panel: Panel): Promise<PendingSmsLog[]> {
   }
 
   nextPanelScanAt.delete(panel.id);
-  const onlineDevices = devices.filter((device) => device.status);
+  // Only good devices (online + a real number) feed the logs group.
+  const onlineDevices = devices.filter((device) => device.isGood);
 
   const perDevice = await mapWithConcurrency(
     onlineDevices,

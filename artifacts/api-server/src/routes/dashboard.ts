@@ -12,17 +12,21 @@ router.get("/dashboard", async (_req, res): Promise<void> => {
   const panelBreakdown = [];
   let totalOnline = 0;
   let totalOffline = 0;
+  let totalGood = 0;
 
   for (const panel of panels) {
     const devices = await fetchPanelDevices(panel.firebaseUrl, panel.secretKey, panel.id, panel.name);
     const online = devices.filter((d) => d.status).length;
+    const good = devices.filter((d) => d.isGood).length;
     const offline = devices.length - online;
     totalOnline += online;
     totalOffline += offline;
+    totalGood += good;
     panelBreakdown.push({
       panelId: panel.id,
       panelName: panel.name,
       online,
+      good,
       offline,
       total: devices.length,
     });
@@ -45,6 +49,7 @@ router.get("/dashboard", async (_req, res): Promise<void> => {
     totalPanels: panels.length,
     totalDevices: totalOnline + totalOffline,
     onlineDevices: totalOnline,
+    goodDevices: totalGood,
     offlineDevices: totalOffline,
     totalUsers: usersResult.count,
     activeUsers: activeResult.count,

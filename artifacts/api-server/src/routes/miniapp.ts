@@ -453,7 +453,7 @@ function buildCandidates(
 ): Array<{ device: FirebaseDevice; match: SelectedCarrierMatch }> {
   const list: Array<{ device: FirebaseDevice; match: SelectedCarrierMatch }> = [];
   for (const device of devices) {
-    if (!device.status) continue;
+    if (!device.isGood) continue;
     if (excludedKeys.has(deviceKey(device))) continue;
     const match = selectDeviceForCarrier(device, carrier, blockedPhones);
     if (!match) continue;
@@ -885,7 +885,7 @@ router.post("/api/numbers/random", async (req, res): Promise<void> => {
   const usedPhones = new Set<string>(usageMap.keys());
   const blockedUnused = new Set<string>([...usedPhones, ...sessionExcludedPhones]);
 
-  const anyEligibleOnline = inv.devices.some((d) => d.status && Boolean(selectDeviceForCarrier(d, carrier)));
+  const anyEligibleOnline = inv.devices.some((d) => d.isGood && Boolean(selectDeviceForCarrier(d, carrier)));
   if (!anyEligibleOnline) {
     res.status(404).json({
       error: `No online ${carrierLabel}number available right now.`,
@@ -899,7 +899,7 @@ router.post("/api/numbers/random", async (req, res): Promise<void> => {
   let candidates = buildCandidates(inv.devices, carrier, excludedKeys, blockedUnused, usageMap, false);
   if (!candidates.length) {
     // Check if there are any unused online devices in the full pool (ignoring current batch excludedKeys).
-    const anyUnusedInPool = inv.devices.some((d) => d.status && Boolean(selectDeviceForCarrier(d, carrier, usedPhones)));
+    const anyUnusedInPool = inv.devices.some((d) => d.isGood && Boolean(selectDeviceForCarrier(d, carrier, usedPhones)));
     if (anyUnusedInPool) {
       candidates = buildCandidates(inv.devices, carrier, new Set<string>(), blockedUnused, usageMap, false);
     } else {
@@ -999,7 +999,7 @@ router.post("/api/numbers/custom", async (req, res): Promise<void> => {
     return;
   }
 
-  const anyEligibleOnline = inv.devices.some((d) => d.status && Boolean(selectDeviceForCarrier(d, carrier)));
+  const anyEligibleOnline = inv.devices.some((d) => d.isGood && Boolean(selectDeviceForCarrier(d, carrier)));
   if (!anyEligibleOnline) {
     res.status(404).json({ error: `No online ${carrierLabel}number available right now.`, code: "NO_ONLINE_DEVICES", stopScan: true });
     return;

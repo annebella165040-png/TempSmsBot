@@ -1355,6 +1355,7 @@ html{font-synthesis:none}
         <div class="stats-grid">
           <div class="stat-card"><div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><div class="stat-label">Total Devices</div><div class="stat-val" id="s-devices">—</div><div class="stat-sub" id="s-devices-sub">Scanning panels</div><svg class="stat-spark" viewBox="0 0 120 26" aria-hidden="true"><path d="M0 20 L20 17 L40 19 L60 12 L80 14 L100 8 L120 6" fill="none" stroke="rgba(4,12,31,.55)" stroke-width="1.8" stroke-linecap="round"/></svg></div>
           <div class="stat-card"><div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div><div class="stat-label">Online</div><div class="stat-val" id="s-online">—</div><div class="stat-sub" id="s-online-sub">Live ratio</div><svg class="stat-spark" viewBox="0 0 120 26" aria-hidden="true"><path d="M0 22 L20 18 L40 15 L60 16 L80 9 L100 10 L120 4" fill="none" stroke="#3B9EF5" stroke-width="1.9" stroke-linecap="round"/></svg></div>
+          <div class="stat-card"><div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg></div><div class="stat-label">Good Numbers</div><div class="stat-val" id="s-good">—</div><div class="stat-sub" id="s-good-sub">Assignable</div><svg class="stat-spark" viewBox="0 0 120 26" aria-hidden="true"><path d="M0 20 L20 16 L40 14 L60 11 L80 9 L100 6 L120 4" fill="none" stroke="#22C55E" stroke-width="1.9" stroke-linecap="round"/></svg></div>
           <div class="stat-card"><div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg></div><div class="stat-label">Offline</div><div class="stat-val" id="s-offline">—</div><div class="stat-sub" id="s-offline-sub">Standby share</div><svg class="stat-spark" viewBox="0 0 120 26" aria-hidden="true"><path d="M0 8 L20 10 L40 13 L60 12 L80 16 L100 18 L120 20" fill="none" stroke="#FB7185" stroke-width="1.8" stroke-linecap="round"/></svg></div>
           <div class="stat-card"><div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div><div class="stat-label">Total Users</div><div class="stat-val" id="s-users">—</div><div class="stat-sub" id="s-users-sub">Bot registry</div><svg class="stat-spark" viewBox="0 0 120 26" aria-hidden="true"><path d="M0 22 L20 20 L40 17 L60 15 L80 11 L100 8 L120 5" fill="none" stroke="#6AB4F5" stroke-width="1.8" stroke-linecap="round"/></svg></div>
           <div class="stat-card"><div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div><div class="stat-label">Active Users</div><div class="stat-val" id="s-active">—</div><div class="stat-sub" id="s-active-sub">Active ratio</div><svg class="stat-spark" viewBox="0 0 120 26" aria-hidden="true"><path d="M0 19 L20 16 L40 18 L60 12 L80 10 L100 7 L120 6" fill="none" stroke="#3B9EF5" stroke-width="1.8" stroke-linecap="round"/></svg></div>
@@ -1414,7 +1415,7 @@ html{font-synthesis:none}
             <span class="card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Panel Breakdown</span>
             <button type="button" class="btn btn-success btn-sm" onclick="loadDashboard()"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>Refresh</button>
           </div>
-          <div class="card-body" style="padding:0"><div class="tbl-wrap"><table class="compact-table"><thead><tr><th>#</th><th>Panel</th><th>Total</th><th>Online</th><th>Offline</th></tr></thead><tbody id="panel-tbody"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody></table></div></div>
+          <div class="card-body" style="padding:0"><div class="tbl-wrap"><table class="compact-table"><thead><tr><th>#</th><th>Panel</th><th>Total</th><th>Online</th><th>Good</th><th>Offline</th></tr></thead><tbody id="panel-tbody"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></div></div>
         </div>
       </div>
 
@@ -2043,22 +2044,25 @@ async function loadDashboard(){
     fetch(B+'/api/history/summary',{headers:{'x-miniapp-user':OWNER_HISTORY_ID},cache:'no-store'})
       .then(r=>r.json()).then(s=>{const el=document.getElementById('dash-history-count');if(el)el.textContent=String(s.total??0);}).catch(()=>{});
     const d=await(await fetch(B+'/api/dashboard',{cache:'no-store'})).json();
-    const totalDev=Number(d.totalDevices??0),onlineDev=Number(d.onlineDevices??0),offlineDev=Number(d.offlineDevices??0);
+    const totalDev=Number(d.totalDevices??0),onlineDev=Number(d.onlineDevices??0),offlineDev=Number(d.offlineDevices??0),goodDev=Number(d.goodDevices??0);
     const totalUsr=Number(d.totalUsers??0),activeUsr=Number(d.activeUsers??0),totalGifts=Number(d.totalGiftCards??0);
     countUp(document.getElementById('s-devices'),totalDev);
     countUp(document.getElementById('s-online'),onlineDev);
+    countUp(document.getElementById('s-good'),goodDev);
     countUp(document.getElementById('s-offline'),offlineDev);
     countUp(document.getElementById('s-users'),totalUsr);
     countUp(document.getElementById('s-active'),activeUsr);
     countUp(document.getElementById('s-gifts'),totalGifts);
     const onlinePct=totalDev>0?Math.round((onlineDev/totalDev)*100):0;
     const offlinePct=totalDev>0?Math.max(0,100-onlinePct):0;
+    const goodPct=totalDev>0?Math.round((goodDev/totalDev)*100):0;
     const activePct=totalUsr>0?Math.round((activeUsr/totalUsr)*100):0;
     const panelCount=Array.isArray(d.panelBreakdown)?d.panelBreakdown.length:Number(d.totalPanels??0);
     document.getElementById('dash-health-pct').textContent=onlinePct+'%';
     document.getElementById('dash-panel-count').textContent=String(panelCount);
     document.getElementById('s-devices-sub').textContent=panelCount+' panel'+(panelCount===1?'':'s')+' linked';
     document.getElementById('s-online-sub').textContent=onlinePct+'% of fleet';
+    document.getElementById('s-good-sub').textContent=goodPct+'% assignable';
     document.getElementById('s-offline-sub').textContent=offlinePct+'% standby';
     document.getElementById('s-users-sub').textContent=totalUsr+' registered';
     document.getElementById('s-active-sub').textContent=activePct+'% active';
@@ -2069,6 +2073,7 @@ async function loadDashboard(){
     document.getElementById('fleet-donut-pct').textContent=onlinePct+'%';
     document.getElementById('fleet-health-badge').textContent=onlinePct>=50?'Healthy':onlinePct>=20?'Degraded':'Low';
     document.getElementById('fleet-donut-legend').innerHTML=
+      '<div class="legend-row"><span class="legend-label"><i class="legend-dot" style="background:#22C55E"></i>Good (assignable)</span><span class="legend-val">'+goodDev+' ('+goodPct+'%)</span></div>'+
       '<div class="legend-row"><span class="legend-label"><i class="legend-dot" style="background:#3B9EF5"></i>Online</span><span class="legend-val">'+onlineDev+' ('+onlinePct+'%)</span></div>'+
       '<div class="legend-row"><span class="legend-label"><i class="legend-dot" style="background:#FB7185"></i>Offline</span><span class="legend-val">'+offlineDev+' ('+offlinePct+'%)</span></div>'+
       '<div class="legend-row"><span class="legend-label"><i class="legend-dot" style="background:#6AB4F5"></i>Total</span><span class="legend-val">'+totalDev+'</span></div>';
@@ -2086,8 +2091,8 @@ async function loadDashboard(){
       }).join('');
     }
     const tb=document.getElementById('panel-tbody');
-    if(!d.panelBreakdown?.length){tb.innerHTML='<tr><td colspan="5" class="empty">No panels</td></tr>';return;}
-    tb.innerHTML=d.panelBreakdown.map((p,i)=>\`<tr><td class="mono" style="color:var(--dim)">\${i+1}</td><td><b>\${esc(p.panelName)}</b></td><td>\${p.total}</td><td><span class="badge b-on">\${p.online}</span></td><td><span class="badge b-off">\${p.offline}</span></td></tr>\`).join('');
+    if(!d.panelBreakdown?.length){tb.innerHTML='<tr><td colspan="6" class="empty">No panels</td></tr>';return;}
+    tb.innerHTML=d.panelBreakdown.map((p,i)=>\`<tr><td class="mono" style="color:var(--dim)">\${i+1}</td><td><b>\${esc(p.panelName)}</b></td><td>\${p.total}</td><td><span class="badge b-on">\${p.online}</span></td><td><span class="badge" style="background:rgba(34,197,94,.16);color:#16A34A">\${p.good??0}</span></td><td><span class="badge b-off">\${p.offline}</span></td></tr>\`).join('');
   }catch{toast('Dashboard load failed',false);}
 }
 async function loadPanels(){

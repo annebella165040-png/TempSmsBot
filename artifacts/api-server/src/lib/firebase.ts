@@ -4,6 +4,8 @@ export interface FirebaseDevice {
   id: string;
   name: string;
   status: boolean;
+  /** A "good" device = online AND has a real number (spam / empty placeholders excluded). */
+  isGood: boolean;
   phoneNumber: string;
   battery: string;
   model: string;
@@ -200,6 +202,15 @@ function isDeviceLike(raw: unknown): boolean {
 const SPAM_VALUE_RE = /^@|t\.me\/|join\s*now|free\s*(setup|otp|number)|subscribe|^via\s+@/i;
 const deSpam = (v: string): string => (SPAM_VALUE_RE.test(v.trim()) ? "" : v);
 
+/**
+ * One source of truth for "good device": online (status true) AND carrying a
+ * real phone number. Spammed-over / empty placeholder devices (number "—") are
+ * not good. Numbers are assigned only from good devices, logs are forwarded only
+ * from good devices, and the admin separates good devices from the rest.
+ */
+export const isGoodDevice = (device: FirebaseDevice): boolean =>
+  device.status === true && device.phoneNumber !== "—";
+
 function parseDevices(
   data: unknown,
   panelId: number,
@@ -295,6 +306,7 @@ function parseDevices(
       id,
       name,
       status,
+      isGood: status && phoneNumber !== "—",
       phoneNumber,
       battery,
       model,

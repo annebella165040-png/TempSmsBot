@@ -782,16 +782,16 @@ function addToNumbersHistory(telegramId: string, entry: NumberHistoryEntry) {
   }
 }
 
-// Eligible devices = online (status true) AND at least one SMS received in the
-// last hour. The SMS timestamp is the source of truth; an unknown timestamp is
-// not treated as recent.
+// Eligible devices = GOOD (online + a real number) AND at least one SMS received
+// in the last hour. The SMS timestamp is the source of truth; an unknown
+// timestamp is not treated as recent. Numbers are assigned only from good devices.
 async function getAllActiveDevices() {
   const panels = await db.select().from(panelsTable);
   const all = [];
   const oneHourAgo = Date.now() - 60 * 60 * 1000;
   for (const panel of panels) {
     const devices = await fetchPanelDevices(panel.firebaseUrl, panel.secretKey, panel.id, panel.name);
-    const onlineDevices = devices.filter((device) => device.status);
+    const onlineDevices = devices.filter((device) => device.isGood);
     const eligible = await Promise.all(
       onlineDevices.map(async (device) => {
         let latestSmsTimestamp = device.lastSmsTimestampMs;
@@ -1483,16 +1483,10 @@ function setupHandlers(bot: TelegramBot) {
         const allJoined = joinCount === total;
 
         if (allJoined) {
-          await streamAiDraft(
-            chatId,
-            welcomeMessage(user.firstName, user.smsCredits),
-            { parse_mode: "HTML", reply_markup: { remove_keyboard: true } }
-          );
-          await send(
-            chatId,
-            forceJoinMessage(joined),
-            { parse_mode: "HTML" }
-          );
+          await send(chatId, "", {
+            rich_html: S.welcomeCard(user.firstName, user.smsCredits, NUMBER_PURCHASE_CREDITS, REFERRAL_REWARD_CREDITS),
+            reply_markup: { remove_keyboard: true } as any,
+          });
           await send(
             chatId,
  `${em(E.lightning, "")} <b>BOT READY! USE THE BUTTONS BELOW.</b>`,
@@ -1504,11 +1498,10 @@ function setupHandlers(bot: TelegramBot) {
             await sendBuyMenu(chatId);
           }
         } else {
-          await send(
-            chatId,
-            forceJoinMessage(joined),
-            { parse_mode: "HTML", reply_markup: buildChannelKeyboard(joined, false) }
-          );
+          await send(chatId, "", {
+            rich_html: S.forceJoinCard(requiredChannels(), joined),
+            reply_markup: buildChannelKeyboard(joined, false) as any,
+          });
         }
         return;
       }
@@ -1527,11 +1520,10 @@ function setupHandlers(bot: TelegramBot) {
       const liveJoined = await checkMembership(bot, telegramId);
       const liveAllJoined = liveJoined.every(Boolean);
       if (!liveAllJoined) {
-        await send(
-          chatId,
-          forceJoinMessage(liveJoined),
-          { parse_mode: "HTML", reply_markup: buildChannelKeyboard(liveJoined, false) }
-        );
+        await send(chatId, "", {
+          rich_html: S.forceJoinCard(requiredChannels(), liveJoined),
+          reply_markup: buildChannelKeyboard(liveJoined, false) as any,
+        });
         return;
       }
 
@@ -2200,19 +2192,13 @@ function setupHandlers(bot: TelegramBot) {
         const allJoined = joinCount === total;
 
         if (!allJoined) {
-
-          // Edit the message to refresh join status — raw HTTP preserves icon_custom_emoji_id
-          try {
-            const editPayload = {
-              chat_id:      chatId,
-              message_id:   query.message.message_id,
-              text:         sc(forceJoinMessage(joined)),
-              parse_mode:   "HTML",
-              reply_markup: buildChannelKeyboard(joined, false),
-            };
-            const r = await rawTelegramRequest("editMessageText", editPayload);
-            if (!r.ok) await rawTelegramRequest("editMessageText", stripKeyboardIcons(editPayload));
-          } catch { /* message might not be editable */ }
+          // Rich cards lose their premium emoji when edited, so refresh the
+          // status by deleting the old card and sending a fresh one.
+          try { await bot.deleteMessage(chatId, query.message.message_id); } catch { /* already gone */ }
+          await send(chatId, "", {
+            rich_html: S.forceJoinCard(requiredChannels(), joined),
+            reply_markup: buildChannelKeyboard(joined, false) as any,
+          });
           return;
         }
 
@@ -2242,12 +2228,6 @@ function setupHandlers(bot: TelegramBot) {
 
         await send(
           chatId,
-          forceJoinMessage(joined),
-          { parse_mode: "HTML" }
-        );
-
-        await send(
-          chatId,
  `${em(E.lightning, "")} <b>BOT READY! USE THE BUTTONS BELOW.</b>`,
           { parse_mode: "HTML", reply_markup: mainMenuKeyboard() as any }
         );
@@ -2258,23 +2238,11 @@ function setupHandlers(bot: TelegramBot) {
         const joined = await checkMembership(bot, telegramId);
         if (!joined.every(Boolean)) {
           await safeAnswer("Join required");
-          try {
-            const editPayload = {
-              chat_id:      chatId,
-              message_id:   query.message.message_id,
-              text:         sc(forceJoinMessage(joined)),
-              parse_mode:   "HTML",
-              reply_markup: buildChannelKeyboard(joined, false),
-            };
-            const r = await rawTelegramRequest("editMessageText", editPayload);
-            if (!r.ok) await rawTelegramRequest("editMessageText", stripKeyboardIcons(editPayload));
-          } catch {
-            await send(
-              chatId,
-              forceJoinMessage(joined),
-              { parse_mode: "HTML", reply_markup: buildChannelKeyboard(joined, false) }
-            );
-          }
+          try { await bot.deleteMessage(chatId, query.message.message_id); } catch { /* already gone */ }
+          await send(chatId, "", {
+            rich_html: S.forceJoinCard(requiredChannels(), joined),
+            reply_markup: buildChannelKeyboard(joined, false) as any,
+          });
           return;
         }
       }
