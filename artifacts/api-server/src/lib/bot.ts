@@ -38,6 +38,8 @@ import {
 } from "./billing";
 import { decideManual, drawOrderCard, proofOf, sendManualCard, sendOrderCard } from "./ownerCard";
 import { rs } from "./shared/payment-reason.js";
+import * as S from "./screens";
+import { caps, copyAsCode, richToClassic } from "./tgformat";
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const BOT_USERNAME  = process.env.BOT_USERNAME  || "AnneBella_Sms_Panel_Bot";
@@ -981,18 +983,12 @@ function usdtKeyboard(settings: PaymentSettings): { inline_keyboard: any[][] } {
 }
 
 function paymentMethodMessage(pending: PendingCreditPayment, settings: PaymentSettings): string {
-  const upiStatus = isUpiAvailable(settings) ? "AVAILABLE" : "TEMPORARILY UNAVAILABLE";
-  const usdtStatus = isUsdtAvailable(settings) ? "AVAILABLE" : "TEMPORARILY UNAVAILABLE";
+  const upiStatus = isUpiAvailable(settings) ? "Available" : "Temporarily unavailable";
+  const usdtStatus = isUsdtAvailable(settings) ? "Available" : "Temporarily unavailable";
   const amtText = pending.type === "credit_payment"
-    ? (pending.price !== null ? `₹${pending.price}` : "CUSTOM / MANUAL")
+    ? (pending.price !== null ? `₹${pending.price}` : "Custom / manual")
     : `₹${pending.amount}`;
-  return (
-    `${em(E.buy, "")} <b>SELECT PAYMENT METHOD</b>\n${divider()}\n\n` +
-    `${em(E.credits, "")} <b>PACKAGE:</b> ${pending.credits} CREDITS\n` +
-    `${em(E.money, "")} <b>AMOUNT:</b> ${amtText}\n\n` +
-    `${em(E.upi, "")} <b>UPI:</b> ${upiStatus}\n` +
-    `${em(E.usdt, "")} <b>USDT:</b> ${usdtStatus}`
-  );
+  return S.paymentMethodCard(`${pending.credits} Credits`, amtText, upiStatus, usdtStatus);
 }
 
 function generatedNumberMessage(device: Awaited<ReturnType<typeof getAllActiveDevices>>[number], displayPhone: string, creditsAfterPurchase: number): string {
@@ -1070,7 +1066,36 @@ function setupHandlers(bot: TelegramBot) {
   // When an inline keyboard is present, sends via raw HTTP so that
   // icon_custom_emoji_id on InlineKeyboardButton is preserved
   // (node-telegram-bot-api strips unknown fields during serialisation).
+  // Sends a screen built as rich-message HTML (the Firebase-bot look). Steps down if Telegram refuses the format or an
+  // emoji: premium emoji -> plain glyph, copy buttons -> <code>, and finally a classic message via richToClassic — so a
+  // message always arrives. rawHtml is the screen before small caps; caps() is applied here (it protects code/links/times).
+  const stripEmoji = (h: string) => h.replace(/<tg-emoji emoji-id="[^"]*">([^<]*)<\/tg-emoji>/g, "$1");
+  const sendRichHtml = async (cid: number | string, rawHtml: string, opts: Record<string, any> = {}): Promise<any> => {
+    await bot.sendChatAction(Number(cid), "typing").catch(() => {});
+    const reply_markup = opts.reply_markup;
+    const base: Record<string, any> = { chat_id: cid, skip_entity_detection: true, ...(reply_markup ? { reply_markup } : {}) };
+    for (const [k, v] of Object.entries(opts)) {
+      if (!["rich_html", "rich_markdown", "parse_mode", "reply_markup"].includes(k)) base[k] = v;
+    }
+    let html = caps(rawHtml);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const r = await rawTelegramRequest("sendRichMessage", { ...base, rich_message: { html } });
+      if (r.ok) return r;
+      const why = String(r.description || "");
+      if (attempt === 0 && /emoji|icon|sticker|DOCUMENT_INVALID/i.test(why)) { html = stripEmoji(html); continue; }
+      if (/tg-button|button|copy/i.test(why) && html.includes("<tg-button")) { html = copyAsCode(html); continue; }
+      // last resort: a classic message (send() applies small caps + its own keyboard/plain fallbacks)
+      logger.warn({ description: why }, "Rich HTML refused, sending as a classic message");
+      const classicOpts = { ...opts }; delete classicOpts.rich_html; delete classicOpts.rich_markdown;
+      return send(Number(cid), richToClassic(rawHtml), { parse_mode: "HTML", disable_web_page_preview: true, ...classicOpts });
+    }
+    // three refusals: send the plainest classic version
+    const classicOpts = { ...opts }; delete classicOpts.rich_html; delete classicOpts.rich_markdown;
+    return send(Number(cid), richToClassic(rawHtml), { parse_mode: "HTML", disable_web_page_preview: true, ...classicOpts });
+  };
+
   const send = async (cid: number, html: string, opts: Record<string, any> = {}) => {
+    if (typeof opts.rich_html === "string") return sendRichHtml(cid, opts.rich_html, opts);
     await bot.sendChatAction(cid, "typing").catch(() => {});
     if (typeof opts.rich_markdown === "string") {
       const payload: Record<string, any> = withMessageEffect({
@@ -1245,26 +1270,15 @@ function setupHandlers(bot: TelegramBot) {
       const reply_markup = event.webUrl
         ? { inline_keyboard: [[iBtn({ label: "OPEN MINI APP", emojiId: E.panel, webAppUrl: event.webUrl, style: "primary" })]] }
         : mainMenuKeyboard();
-      await send(
-        cid,
-        `${em(E.check, "")} <b>WEB PANEL ACCESS ACTIVATED!</b>\n${divider()}\n\n` +
-        `${em(E.crown, "")} <b>PLAN:</b> ${escapeTelegramHtml(event.packLabel)}\n` +
-        `${em(E.id, "")} <b>ORDER:</b> <code>${escapeTelegramHtml(event.orderCode)}</code>\n` +
-        `${em(E.money, "")} <b>PAID:</b> ₹${Number(event.amountRupees).toFixed(2)}\n` +
-        `${em(E.timer, "")} <b>VALIDITY:</b> <b>${validLabel}</b>\n\n` +
-        `${em(E.link, "")} NICHE BUTTON SE WEB PANEL / MINI APP OPEN KARO.`,
-        { parse_mode: "HTML", reply_markup: reply_markup as any }
-      ).catch((err) => logger.warn({ err, cid }, "Failed to send web_panel activation message"));
+      await send(cid, "", {
+        rich_html: S.webPanelActivatedCard(event.packLabel, event.orderCode, `₹${Number(event.amountRupees).toFixed(2)}`, validLabel),
+        reply_markup: reply_markup as any,
+      }).catch((err) => logger.warn({ err, cid }, "Failed to send web_panel activation message"));
     } else {
-      await send(
-        cid,
-        `${em(E.check, "")} <b>PAYMENT VERIFIED — CREDITS ADDED!</b>\n${divider()}\n\n` +
-        `${em(E.id, "")} <b>ORDER:</b> <code>${escapeTelegramHtml(event.orderCode)}</code>\n` +
-        `${em(E.money, "")} <b>PAID:</b> ₹${Number(event.amountRupees).toFixed(2)}\n` +
-        `${em(E.credits, "")} <b>ADDED:</b> +${event.credits || 0} CREDITS\n` +
-        `${em(E.star, "")} <b>NEW BALANCE:</b> <b>${event.newBalance ?? 0} CREDITS</b>`,
-        { parse_mode: "HTML", reply_markup: mainMenuKeyboard() as any }
-      ).catch((err) => logger.warn({ err, cid }, "Failed to send credit confirmation message"));
+      await send(cid, "", {
+        rich_html: S.creditsAddedCard(event.orderCode, `₹${Number(event.amountRupees).toFixed(2)}`, event.credits || 0, event.newBalance ?? 0),
+        reply_markup: mainMenuKeyboard() as any,
+      }).catch((err) => logger.warn({ err, cid }, "Failed to send credit confirmation message"));
     }
   });
 
@@ -1283,15 +1297,8 @@ function setupHandlers(bot: TelegramBot) {
   };
 
   const sendBuyMenu = async (cid: number) => {
-    const head =
-      `${em(E.buy, "")} <b>BUY CREDIT</b>\n` +
-      `${divider()}\n\n` +
-      `${em(E.lightning, "")} <b>WHAT DO YOU WANT TO BUY?</b>\n` +
-      `Credits se OTP numbers lo, ya Web Panel Access se Mini App unlock karo.\n\n`;
-    const tail = `\n\n${em(E.history, "")} Niche se ek option choose karo.`;
-    await streamAiDraft(cid, head + tableBlock(["OPTION", "FOR"], buyMenuRows) + tail, {
-      parse_mode: "HTML",
-      rich_markdown: head + richTableBlock(["OPTION", "FOR"], buyMenuRows, [E.credits, E.crown]) + tail,
+    await send(cid, "", {
+      rich_html: S.buyMenuCard(),
       reply_markup: {
         inline_keyboard: [
           [iBtn({ label: "CREDITS", emojiId: E.credits, cb: "buymenu_credits", style: "success" })],
@@ -1304,18 +1311,8 @@ function setupHandlers(bot: TelegramBot) {
   // Same packages, table and coloured buttons as the bot had before the Antigravity rewrite.
   const sendCreditPackages = async (cid: number) => {
     const auto = await autoVerifyOn();
-    const creditPackageRows: Array<Array<string | number>> = BOT_CREDIT_PACKAGES.map((p) => [String(p.credits), `₹${p.price}`]);
-    const head =
-      `${em(E.buy, "")} <b>BUY CREDITS</b>\n` +
-      `${divider()}\n\n` +
-      `${em(E.credits, "")} <b>SELECT A CREDIT PACKAGE</b>\n` +
-      `Package select karne ke baad payment method choose karo: UPI ya USDT.\n\n`;
-    const tail = auto
-      ? `\n\n${em(E.lightning, "")} UPI payment Gmail Auto-Verify se apne aap approve hota hai. USDT ka screenshot yahi bot mein bhejo.`
-      : `\n\n${em(E.history, "")} Payment complete karke screenshot yahi bot mein bhejo for approval.`;
-    await streamAiDraft(cid, head + tableBlock(["CREDIT", "PRICE"], creditPackageRows) + tail, {
-      parse_mode: "HTML",
-      rich_markdown: head + richTableBlock(["CREDIT", "PRICE"], creditPackageRows, [E.credits, E.credits, E.crown, E.fire]) + tail,
+    await send(cid, "", {
+      rich_html: S.creditPackagesCard(BOT_CREDIT_PACKAGES, auto),
       reply_markup: {
         inline_keyboard: [
           [
@@ -1342,24 +1339,15 @@ function setupHandlers(bot: TelegramBot) {
   // Same plans as the mini app lock screen (WEB_PANEL_PLANS).
   const sendWebPanelPlans = async (cid: number) => {
     const auto = await autoVerifyOn();
-    const planRows: Array<Array<string | number>> = WEB_PANEL_PLANS.map((p) => [planName(p), inr(p.rupees), planValidity(p)]);
-    const head =
-      `${em(E.crown, "")} <b>WEB PANEL ACCESS</b>\n` +
-      `${divider()}\n\n` +
-      `${em(E.panel, "")} <b>SELECT A PLAN</b>\n` +
-      `Mini App / Web Panel unlock karne ke liye plan choose karo, phir payment method: UPI ya USDT.\n\n`;
-    const tail = auto
-      ? `\n\n${em(E.lightning, "")} UPI payment Gmail Auto-Verify se 30–60 sec mein activate hota hai.`
-      : `\n\n${em(E.history, "")} Payment complete karke screenshot yahi bot mein bhejo for approval.`;
+    const planCardRows = WEB_PANEL_PLANS.map((p) => ({ name: planName(p), price: inr(p.rupees), validity: planValidity(p) }));
     const rows: any[][] = [];
     WEB_PANEL_PLANS.forEach((p, i) => {
       const b = iBtn({ label: `${planName(p)} • ${inr(p.rupees)}`, emojiId: WP_ICONS[i % WP_ICONS.length], cb: `wp_plan_${p.id}`, style: WP_STYLES[i % WP_STYLES.length] });
       if (i % 2 === 0) rows.push([b]);
       else rows[rows.length - 1].push(b);
     });
-    await streamAiDraft(cid, head + tableBlock(["PLAN", "PRICE", "VALIDITY"], planRows) + tail, {
-      parse_mode: "HTML",
-      rich_markdown: head + richTableBlock(["PLAN", "PRICE", "VALIDITY"], planRows, WP_ICONS) + tail,
+    await send(cid, "", {
+      rich_html: S.webPanelPlansCard(planCardRows, auto),
       reply_markup: { inline_keyboard: rows },
     });
   };
@@ -1374,24 +1362,20 @@ function setupHandlers(bot: TelegramBot) {
     const auto = await autoVerifyOn();
     const upiOk = isUpiAvailable(settings);
     const usdtOk = isUsdtAvailable(settings);
-    await streamAiDraft(
-      cid,
-      `${em(E.buy, "")} <b>SELECT PAYMENT METHOD</b>\n${divider()}\n\n` +
-      `${em(E.crown, "")} <b>PLAN:</b> ${planName(plan)} ACCESS\n` +
-      `${em(E.timer, "")} <b>VALIDITY:</b> ${planValidity(plan)}\n` +
-      `${em(E.money, "")} <b>AMOUNT:</b> ${inr(plan.rupees)}\n\n` +
-      `${em(E.upi, "")} <b>UPI:</b> ${upiOk ? (auto ? "AVAILABLE • AUTO-VERIFY" : "AVAILABLE • ADMIN APPROVAL") : "TEMPORARILY UNAVAILABLE"}\n` +
-      `${em(E.usdt, "")} <b>USDT:</b> ${usdtOk ? "AVAILABLE • ADMIN APPROVAL" : "TEMPORARILY UNAVAILABLE"}`,
-      {
-        parse_mode: "HTML",
-        reply_markup: {
-          inline_keyboard: [[
-            iBtn({ label: upiOk ? "UPI" : "UPI OFF", emojiId: E.upi, cb: `wppay_upi_${plan.id}`, style: upiOk ? "success" : "danger" }),
-            iBtn({ label: usdtOk ? "USDT" : "USDT OFF", emojiId: E.usdt, cb: `wppay_usdt_${plan.id}`, style: usdtOk ? "primary" : "danger" }),
-          ]],
-        },
+    await send(cid, "", {
+      rich_html: S.paymentMethodCard(
+        `${planName(plan)} Access · ${planValidity(plan)}`,
+        inr(plan.rupees),
+        upiOk ? (auto ? "Available • auto-verify" : "Available • admin approval") : "Temporarily unavailable",
+        usdtOk ? "Available • admin approval" : "Temporarily unavailable",
+      ),
+      reply_markup: {
+        inline_keyboard: [[
+          iBtn({ label: upiOk ? "UPI" : "UPI OFF", emojiId: E.upi, cb: `wppay_upi_${plan.id}`, style: upiOk ? "success" : "danger" }),
+          iBtn({ label: usdtOk ? "USDT" : "USDT OFF", emojiId: E.usdt, cb: `wppay_usdt_${plan.id}`, style: usdtOk ? "primary" : "danger" }),
+        ]],
       },
-    );
+    });
   };
 
   // UPI QR for a billing order. Auto-verify ON → exact paise amount + CHECK / UPLOAD buttons;
@@ -1615,31 +1599,15 @@ function setupHandlers(bot: TelegramBot) {
       if (text === sct("GET NUMBER")) {
         const hasAccess = await hasGetNumberAccess(user);
         if (!hasAccess) {
-          await send(
-            chatId,
- `${em(E.expire, "")} <b>INSUFFICIENT CREDITS!</b>\n\n` +
-            `NUMBER PURCHASE KE LIYE <b>${NUMBER_PURCHASE_CREDITS} CREDITS</b> CHAHIYE.\n` +
-            `${em(E.credits, "")} AAPKE CREDITS: <b>${user.smsCredits}</b>\n\n` +
-            `REFER & EARN YA BUY CREDIT USE KARO.`,
-            { parse_mode: "HTML", reply_markup: mainMenuKeyboard() as any }
-          );
+          await send(chatId, "", { rich_html: S.insufficientCredits(NUMBER_PURCHASE_CREDITS, user.smsCredits), reply_markup: mainMenuKeyboard() as any });
           return;
         }
 
-        await send(
-          chatId,
- `${em(E.lightning, "")} <b>GENERATING A RANDOM NUMBER...</b>`,
-          { parse_mode: "HTML" }
-        );
+        await send(chatId, "", { rich_html: S.generating() });
 
         const activeDevices = await getAllActiveDevices();
         if (activeDevices.length === 0) {
-          await send(
-            chatId,
- `${em(E.offline, "")} <b>NO ACTIVE NUMBERS RIGHT NOW!</b>\n\n` +
-            `${em(E.refresh, "")} THODI DER BAAD DOBARA TRY KARO — NUMBERS REGULARLY ACTIVE HOTE HAIN.`,
-            { parse_mode: "HTML", reply_markup: mainMenuKeyboard() as any }
-          );
+          await send(chatId, "", { rich_html: S.noActiveNumbers(), reply_markup: mainMenuKeyboard() as any });
           return;
         }
 
@@ -1676,45 +1644,25 @@ function setupHandlers(bot: TelegramBot) {
           takenAt: Date.now(),
         });
 
-        await streamAiDraft(
-          chatId,
-          generatedNumberMessage(device, displayPhone, creditsAfterPurchase),
-          {
-            parse_mode: "HTML",
-            reply_markup: numberMenuKeyboard() as any,
-            rich_markdown: generatedNumberRichMessage(device, displayPhone, creditsAfterPurchase),
-          }
-        );
+        await send(chatId, "", {
+          rich_html: S.numberCard(device as any, displayPhone, creditsAfterPurchase, NUMBER_PURCHASE_CREDITS),
+          reply_markup: numberMenuKeyboard() as any,
+        });
         return;
       }
 
       if (text === sct("NEW NUMBER")) {
         const currentCredits = await refundNumberCreditIfUnused(user);
         if (currentCredits < NUMBER_PURCHASE_CREDITS) {
-          await send(
-            chatId,
- `${em(E.expire, "")} <b>INSUFFICIENT CREDITS!</b>\n\n` +
-            `NEW NUMBER KE LIYE <b>${NUMBER_PURCHASE_CREDITS} CREDITS</b> CHAHIYE.\n` +
-            `${em(E.credits, "")} AAPKE CREDITS: <b>${currentCredits}</b>`,
-            { parse_mode: "HTML", reply_markup: mainMenuKeyboard() as any }
-          );
+          await send(chatId, "", { rich_html: S.insufficientCredits(NUMBER_PURCHASE_CREDITS, currentCredits), reply_markup: mainMenuKeyboard() as any });
           return;
         }
 
-        await send(
-          chatId,
- `${em(E.lightning, "")} <b>GENERATING A RANDOM NUMBER...</b>`,
-          { parse_mode: "HTML" }
-        );
+        await send(chatId, "", { rich_html: S.generating() });
 
         const activeDevices2 = await getAllActiveDevices();
         if (activeDevices2.length === 0) {
-          await send(
-            chatId,
- `${em(E.offline, "")} <b>NO ACTIVE NUMBERS RIGHT NOW!</b>\n\n` +
-            `${em(E.refresh, "")} THODI DER BAAD DOBARA TRY KARO.`,
-            { parse_mode: "HTML", reply_markup: numberMenuKeyboard() as any }
-          );
+          await send(chatId, "", { rich_html: S.noActiveNumbers(), reply_markup: numberMenuKeyboard() as any });
           return;
         }
 
@@ -1750,15 +1698,10 @@ function setupHandlers(bot: TelegramBot) {
           takenAt: Date.now(),
         });
 
-        await streamAiDraft(
-          chatId,
-          generatedNumberMessage(device2, displayPhone2, creditsAfterPurchase2),
-          {
-            parse_mode: "HTML",
-            reply_markup: numberMenuKeyboard() as any,
-            rich_markdown: generatedNumberRichMessage(device2, displayPhone2, creditsAfterPurchase2),
-          }
-        );
+        await send(chatId, "", {
+          rich_html: S.numberCard(device2 as any, displayPhone2, creditsAfterPurchase2, NUMBER_PURCHASE_CREDITS),
+          reply_markup: numberMenuKeyboard() as any,
+        });
         return;
       }
 
@@ -1782,16 +1725,7 @@ function setupHandlers(bot: TelegramBot) {
         const lastEntry = histData[telegramId]?.find(h => h.deviceId === user.assignedDeviceId);
         const watchPhone = lastEntry?.phoneNumber || user.assignedDeviceId;
 
-        await streamAiDraft(
-          chatId,
- `${em(E.eye, "")} <b>WATCHING FOR OTPS...</b>\n` +
-          `${divider()}\n\n` +
-          `${em(E.phone, "")} <b>NUMBER:</b> <code>${watchPhone}</code>\n\n` +
-          `${em(E.lightning, "")} NEW OTP/SMS REAL-TIME FORWARD HOGA.\n` +
-          `${em(E.warn, "")} WATCH CHAL RAHA HAI — HAR 10 SECONDS MEIN CHECK.\n\n` +
-          `${em(E.stop, "")} TAP <b>STOP WATCH</b> TO STOP.`,
-          { parse_mode: "HTML", reply_markup: watchMenuKeyboard() as any }
-        );
+        await send(chatId, "", { rich_html: S.watchingCard(watchPhone), reply_markup: watchMenuKeyboard() as any });
 
         // Seed the cursor with the newest message that already exists. Without
         // this, the first 10-second poll forwards an old SMS as "LIVE".
@@ -1840,16 +1774,10 @@ function setupHandlers(bot: TelegramBot) {
                 .set({ stateData: numberState(true) })
                 .where(eq(botUsersTable.id, user.id));
               const otp = extractOtpFromText(latest.text);
-              await send(
-                chatId,
- `${em(E.sms, "")} <b>LIVE SMS RECEIVED!</b>\n` +
-                `${divider()}\n\n` +
-                 `${em(E.phone, "")} <b>From:</b> <code>${escapeTelegramHtml(latest.sender)}</code>\n` +
-                 `${em(E.timer, "")} <b>Time:</b> ${escapeTelegramHtml(latest.time || "—")}\n\n` +
-                 `${em(E.history, "")} <b>Message:</b>\n<code>${escapeTelegramHtml(latest.text)}</code>` +
-                (otp ? `\n\n${em(E.key, "")} <b>OTP DETECTED: <code>${otp}</code></b>` : ""),
-                { parse_mode: "HTML", reply_markup: watchMenuKeyboard() as any }
-              );
+              await send(chatId, "", {
+                rich_html: S.liveSmsCard(latest.sender, latest.time || "", latest.text, otp),
+                reply_markup: watchMenuKeyboard() as any,
+              });
             }
           } catch (err) {
             logger.error({ err }, "Watch SMS polling error");
@@ -1885,33 +1813,20 @@ function setupHandlers(bot: TelegramBot) {
         }
         const messages = await fetchDeviceSms(panel.firebaseUrl, panel.secretKey, user.assignedDeviceId);
         if (messages.length === 0) {
-          await streamAiDraft(
-            chatId,
- `${em(E.history, "")} <b>KOI SMS NAHI MILA.</b>\n\nAbhi tak is number pe koi SMS nahi aaya.`,
-            { parse_mode: "HTML", reply_markup: numberMenuKeyboard() as any }
-          );
+          await send(chatId, "", { rich_html: S.smsHistoryEmpty(), reply_markup: numberMenuKeyboard() as any });
           return;
         }
         // Send every latest SMS separately so long WhatsApp/bank messages are
         // not cropped inside one Telegram message.
         const top5 = messages.slice(0, 5);
-        await streamAiDraft(
-          chatId,
- `${em(E.history, "")} <b>SMS HISTORY</b> (${messages.length} total, showing 5 latest)\n${divider()}`,
-          { parse_mode: "HTML" }
-        );
+        await send(chatId, "", { rich_html: S.smsHistoryHeader(messages.length, top5.length) });
         for (let i = 0; i < top5.length; i++) {
           const m = top5[i];
           const otp = extractOtpFromText(m.text);
-          await streamAiDraft(
-            chatId,
-            `<b>${i + 1}. ${escapeTelegramHtml(m.sender)}</b>\n` +
-            `${em(E.timer, "")} ${escapeTelegramHtml(m.time || "—")}\n` +
-            `${divider()}\n` +
-            `<code>${escapeTelegramHtml(m.text.slice(0, 2800))}</code>` +
-            (otp ? `\n\n${em(E.key, "")} <b>OTP: <code>${otp}</code></b>` : ""),
-            { parse_mode: "HTML", reply_markup: i === top5.length - 1 ? numberMenuKeyboard() as any : undefined }
-          );
+          await send(chatId, "", {
+            rich_html: S.smsHistoryItem(i + 1, m.sender, m.time || "", m.text.slice(0, 2800), otp),
+            reply_markup: i === top5.length - 1 ? numberMenuKeyboard() as any : undefined,
+          });
         }
         return;
       }
@@ -1921,33 +1836,11 @@ function setupHandlers(bot: TelegramBot) {
         const userHist = histAll[telegramId] || [];
 
         if (userHist.length === 0) {
-          await streamAiDraft(
-            chatId,
- `${em(E.phone, "")} <b>NUMBERS HISTORY</b>\n${divider()}\n\n` +
-            `Abhi tak koi number generate nahi hua.\nPehle <b>GET NUMBER</b> dabao!`,
-            { parse_mode: "HTML", reply_markup: numberMenuKeyboard() as any }
-          );
+          await send(chatId, "", { rich_html: S.numbersHistoryCard([], 0), reply_markup: numberMenuKeyboard() as any });
           return;
         }
-
-        // Show last 5
         const last5 = userHist.slice(0, 5);
-        const histLines = last5.map((h, i) => {
-          const ago = Math.floor((Date.now() - h.takenAt) / 60000);
-          const agoStr = ago < 60 ? `${ago}m ago` : `${Math.floor(ago / 60)}h ago`;
-          return (
-            `<b>${i + 1}. ${h.phoneNumber}</b>\n` +
-            `${em(E.profile, "")} ${h.deviceName}\n` +
-            `${em(E.db, "")} ${h.panelName}\n` +
-            `${em(E.timer, "")} ${agoStr}`
-          );
-        }).join(`\n${divider()}\n`);
-
-        await streamAiDraft(
-          chatId,
- `${em(E.phone, "")} <b>NUMBERS HISTORY</b> (${userHist.length} total)\n${divider()}\n\n${histLines}`,
-          { parse_mode: "HTML", reply_markup: numberMenuKeyboard() as any }
-        );
+        await send(chatId, "", { rich_html: S.numbersHistoryCard(last5, userHist.length), reply_markup: numberMenuKeyboard() as any });
         return;
       }
 
@@ -1969,29 +1862,10 @@ function setupHandlers(bot: TelegramBot) {
           ["RATE", `${activeRate}%`],
         ];
 
-        await streamAiDraft(
-          chatId,
- `${em(E.check, "")} <b>STATUS REPORT</b>\n` +
-          `${divider()}\n\n` +
-          tableBlock(["INFO", "VALUE"], statusRows) +
-          `\n\n` +
-          `${divider()}\n` +
-          `${em(E.refresh, "")} <b>LIVE INVENTORY</b>\n` +
-          `Numbers are refreshed directly from all connected Firebase panels.\n` +
-          `Use <b>GET NUMBER</b> to receive an active number instantly.`,
-          {
-            parse_mode: "HTML",
-            reply_markup: mainMenuKeyboard() as any,
-            rich_markdown:
-              `${em(E.check, "")} <b>STATUS REPORT</b>\n` +
-              `${divider()}\n\n` +
-              richTableBlock(["INFO", "VALUE"], statusRows, [E.panel, E.total, E.online, E.offline, E.status_ok]) +
-              `\n\n${divider()}\n` +
-              `${em(E.refresh, "")} <b>LIVE INVENTORY</b>\n` +
-              `Numbers are refreshed directly from all connected Firebase panels.\n` +
-              `Use <b>GET NUMBER</b> to receive an active number instantly.`,
-          }
-        );
+        await send(chatId, "", {
+          rich_html: S.statusCard(panels.length, totalDevices, totalOnline, totalOffline),
+          reply_markup: mainMenuKeyboard() as any,
+        });
         return;
       }
 
@@ -2003,62 +1877,33 @@ function setupHandlers(bot: TelegramBot) {
           totalOnline += devs.filter((d) => d.status).length;
         }
         await db.update(botUsersTable).set({ state: "search_number" }).where(eq(botUsersTable.id, user.id));
-        await streamAiDraft(
-          chatId,
- `${em(E.search, "")} <b>SEARCH NUMBER</b>\n` +
-          `${divider()}\n\n` +
-          `${em(E.globe, "")} ALL PANELS CONNECTED. CURRENTLY <b>${totalOnline}</b> ONLINE NUMBERS LOADED.\n\n` +
-          `ENTER THE PHONE NUMBER YOU WANT TO SEARCH:\n` +
-          `Example: <code>9876543210</code>\n\n` +
-          `Tap <b>CANCEL</b> to go back.`,
-          { parse_mode: "HTML", reply_markup: cancelKeyboard() as any }
-        );
+        await send(chatId, "", { rich_html: S.searchPrompt(totalOnline), reply_markup: cancelKeyboard() as any });
         return;
       }
 
       if (text === sct("REFER & EARN")) {
-        const numberStatus = user.smsCredits >= NUMBER_PURCHASE_CREDITS
-          ? `${em(E.check, "")} READY - ${user.smsCredits} credits`
-          : `${em(E.lock, "")} NEED ${NUMBER_PURCHASE_CREDITS - user.smsCredits} MORE CREDITS`;
-
         const hasActiveWebPanel = Boolean(user.webPanelExpiresAt && user.webPanelExpiresAt > new Date());
-        const webStatus = hasActiveWebPanel
-          ? `${em(E.check, "")} ACTIVE - ${formatExpiryLabel(user.webPanelExpiresAt)}`
-          : `${em(E.lock, "")} LOCKED - Buy Web Panel Access (₹199 / ₹999 / ₹2,999 / ₹9,999)`;
-
- const referralLink = `https://t.me/${BOT_LINK_USERNAME}?start=${user.referralCode}`;
-
-        await streamAiDraft(
-          chatId,
- `${em(E.coin, "")} <b>REFERRAL SYSTEM</b>\n` +
-          `${divider()}\n\n` +
-          `${em(E.link, "")} <b>AAPKA REFERRAL LINK:</b>\n` +
- `<code>${referralLink}</code>\n\n` +
-          `${divider()}\n` +
-          `${em(E.coin, "")} <b>TOTAL REFERRALS:</b> ${user.referralCount}\n\n` +
-          `${em(E.lightning, "")} <b>GET NUMBER</b>\n${numberStatus}\n\n` +
-          `${em(E.panel, "")} <b>WEB PANEL</b>\n${webStatus}\n\n` +
-          `${divider()}\n` +
-          `${em(E.star, "")} <b>RULES:</b>\n` +
-          `• NEW USER = ${FREE_START_CREDITS} FREE CREDITS\n` +
-          `• 1 NUMBER PURCHASE = ${NUMBER_PURCHASE_CREDITS} CREDITS\n` +
-          `• HAR REFERRAL = +${REFERRAL_REWARD_CREDITS} CREDITS\n` +
-          `• WEB PANEL = PAID PLAN (₹199 Daily / ₹999 Weekly / ₹2,999 Monthly / ₹9,999 Permanent)`,
-          { parse_mode: "HTML", reply_markup: mainMenuKeyboard() as any }
-        );
+        const referralLink = `https://t.me/${BOT_LINK_USERNAME}?start=${user.referralCode}`;
+        await send(chatId, "", {
+          rich_html: S.referCard({
+            link: referralLink,
+            count: user.referralCount,
+            numberReady: user.smsCredits >= NUMBER_PURCHASE_CREDITS,
+            credits: user.smsCredits,
+            numberCost: NUMBER_PURCHASE_CREDITS,
+            webActive: hasActiveWebPanel,
+            webLabel: formatExpiryLabel(user.webPanelExpiresAt),
+            freeStart: FREE_START_CREDITS,
+            referReward: REFERRAL_REWARD_CREDITS,
+          }),
+          reply_markup: mainMenuKeyboard() as any,
+        });
         return;
       }
 
       if (text === sct("GIFT CARD")) {
         await db.update(botUsersTable).set({ state: "gift_card" }).where(eq(botUsersTable.id, user.id));
-        await streamAiDraft(
-          chatId,
- `${em(E.gift, "")} <b>GIFT CARD REDEEM</b>\n` +
-          `${divider()}\n\n` +
-          `Apna gift code send karein:\nExample: <code>GIFT-AB3X7K</code>\n\n` +
-          `${em(E.check, "")} Valid code redeem karne pe aapko Get Number access milega.`,
-          { parse_mode: "HTML", reply_markup: cancelKeyboard() as any }
-        );
+        await send(chatId, "", { rich_html: S.giftPrompt(), reply_markup: cancelKeyboard() as any });
         return;
       }
 
@@ -2081,22 +1926,15 @@ function setupHandlers(bot: TelegramBot) {
         const webUrl = `${baseUrl}/miniapp?license=${encodeURIComponent(license)}`;
         const validLabel = formatExpiryLabel(currentExpiry);
 
-        await streamAiDraft(
-          chatId,
- `${em(E.check, "")} <b>WEB PANEL ACCESS ACTIVE!</b>\n\n` +
-          `${em(E.credits, "")} CREDITS: <b>${user.smsCredits}</b>\n` +
-          `${em(E.timer, "")} ACCESS VALID: <b>${validLabel}</b>\n` +
-          `${em(E.link, "")} NICHE BUTTON SE MINI APP OPEN KARO.`,
-          {
-            parse_mode: "HTML",
-            reply_markup: {
-              inline_keyboard: [
-                [iBtn({ label: "OPEN MINI APP", emojiId: E.panel, webAppUrl: webUrl, style: "primary" })],
-                [iBtn({ label: "EXTEND / UPGRADE PLAN", emojiId: E.crown, cb: "open_wp_plans", style: "success" })],
-              ],
-            },
-          }
-        );
+        await send(chatId, "", {
+          rich_html: S.webPanelActiveCard(user.smsCredits, validLabel),
+          reply_markup: {
+            inline_keyboard: [
+              [iBtn({ label: "OPEN MINI APP", emojiId: E.panel, webAppUrl: webUrl, style: "primary" })],
+              [iBtn({ label: "EXTEND / UPGRADE PLAN", emojiId: E.crown, cb: "open_wp_plans", style: "success" })],
+            ],
+          },
+        });
         return;
       }
 
@@ -2122,15 +1960,7 @@ function setupHandlers(bot: TelegramBot) {
           return;
         }
 
-        await streamAiDraft(
-          chatId,
- `${em(E.phone, "")} <b>SEND SMS</b>\n` +
-          `${divider()}\n\n` +
-          `${em(E.credits, "")} AAPKE PAAS <b>${user.smsCredits}</b> SMS CREDITS HAIN.\n\n` +
-          `FORMAT: <code>NUMBER|MESSAGE</code>\nEXAMPLE: <code>9876543210|Hello, test message</code>\n\n` +
-          `TAP <b>CANCEL</b> TO GO BACK.`,
-          { parse_mode: "HTML", reply_markup: cancelKeyboard() as any }
-        );
+        await send(chatId, "", { rich_html: S.sendSmsPrompt(user.smsCredits), reply_markup: cancelKeyboard() as any });
         await db.update(botUsersTable).set({ state: "send_sms" }).where(eq(botUsersTable.id, user.id));
         return;
       }
@@ -2143,26 +1973,21 @@ function setupHandlers(bot: TelegramBot) {
           ? `ACTIVE - ${formatExpiryLabel(user.webPanelExpiresAt)}`
           : `LOCKED - Daily ₹199 / Weekly ₹999 / Monthly ₹2,999 / Permanent ₹9,999`;
         const sendSms = user.sendSmsUnlocked ? `UNLOCKED - outbound SMS enabled` : `LOCKED - complete referral requirement`;
-        const usernameLine = user.username ? `@${escapeTelegramHtml(user.username)}` : "Not connected";
-
-        await streamAiDraft(
-          chatId,
- `${em(E.profile, "")} <b>MY PROFILE</b>\n` +
-          `${divider()}\n\n` +
-          `${em(E.name, "")} <b>NAME</b>       : ${escapeTelegramHtml(user.firstName)}\n` +
-          `${em(E.link, "")} <b>USERNAME</b>   : ${usernameLine}\n` +
-          `${em(E.id, "")} <b>TELEGRAM ID</b> : <code>${user.telegramId}</code>\n` +
-          `${em(E.joined, "")} <b>JOINED ON</b>   : ${user.createdAt?.toLocaleDateString("en-IN") || "N/A"}\n` +
-          `${divider()}\n\n` +
-          `${em(E.lightning, "")} <b>GET NUMBER ACCESS</b>\n${getNum}\n\n` +
-          `${em(E.panel, "")} <b>WEB PANEL ACCESS</b>\n${webPanel}\n\n` +
-          `${em(E.phone, "")} <b>SEND SMS ACCESS</b>\n${sendSms}\n` +
-          `${divider()}\n\n` +
-          `${em(E.referral, "")} <b>TOTAL REFERRALS</b> : ${user.referralCount}\n` +
-          `${em(E.credits, "")} <b>AVAILABLE CREDITS</b> : ${user.smsCredits}\n\n` +
-          `${em(E.refresh, "")} Referral rewards and approved payments are added automatically.`,
-          { parse_mode: "HTML", reply_markup: mainMenuKeyboard() as any }
-        );
+        const usernameLine = user.username ? `@${user.username}` : "Not connected";
+        await send(chatId, "", {
+          rich_html: S.profileCard({
+            name: user.firstName,
+            username: usernameLine,
+            telegramId: user.telegramId,
+            joined: user.createdAt?.toLocaleDateString("en-IN") || "N/A",
+            getNumber: getNum,
+            webPanel,
+            sendSms,
+            referrals: user.referralCount,
+            credits: user.smsCredits,
+          }),
+          reply_markup: mainMenuKeyboard() as any,
+        });
         return;
       }
 
@@ -2216,21 +2041,12 @@ function setupHandlers(bot: TelegramBot) {
         }
 
         if (found) {
-          await send(
-            chatId,
- `${em(E.check, "")} <b>NUMBER FOUND!</b>\n${divider()}\n\n` +
-            `${em(E.phone, "")} <b>Phone:</b> ${found.phoneNumber}\n` +
-            `${em(E.db, "")} <b>Panel:</b> ${found.panelName}\n` +
-            `${em(E.battery, "")} <b>Battery:</b> ${found.battery}\n` +
-            `${em(E.check, "")} <b>Status:</b> ${found.status ? "Online" : "Offline"}`,
-            { parse_mode: "HTML", reply_markup: mainMenuKeyboard() as any }
-          );
+          await send(chatId, "", {
+            rich_html: S.searchFound(found.phoneNumber, found.panelName, found.battery, Boolean(found.status)),
+            reply_markup: mainMenuKeyboard() as any,
+          });
         } else {
-          await send(
-            chatId,
- `${em(E.offline, "")} <b>Number ${text} not found in any panel.</b>`,
-            { parse_mode: "HTML", reply_markup: mainMenuKeyboard() as any }
-          );
+          await send(chatId, "", { rich_html: S.searchNotFound(text), reply_markup: mainMenuKeyboard() as any });
         }
         await db.update(botUsersTable).set({ state: "main_menu" }).where(eq(botUsersTable.id, user.id));
         return;
@@ -2250,7 +2066,7 @@ function setupHandlers(bot: TelegramBot) {
           .where(eq(botUsersTable.id, user.id));
 
         const paymentSettings = await getPaymentSettings();
-        await streamAiDraft(chatId, paymentMethodMessage(pending, paymentSettings), { parse_mode: "HTML", reply_markup: paymentMethodKeyboard(paymentSettings) as any });
+        await send(chatId, "", { rich_html: paymentMethodMessage(pending, paymentSettings), reply_markup: paymentMethodKeyboard(paymentSettings) as any });
         return;
       }
 
@@ -2285,11 +2101,7 @@ function setupHandlers(bot: TelegramBot) {
         await db.update(giftCardsTable).set({ usedBy: telegramId, usedAt: new Date() }).where(eq(giftCardsTable.id, card.id));
 
  const rewardMsg = card.type === "hours" ? `+${value} hours Get Number access` : `+${value} SMS credits`;
-        await send(
-          chatId,
- `${em(E.gift, "")} <b>Gift code redeemed successfully!</b>\n\n${em(E.check, "")} Reward: <b>${rewardMsg}</b>`,
-          { parse_mode: "HTML", reply_markup: mainMenuKeyboard() as any }
-        );
+        await send(chatId, "", { rich_html: S.giftRedeemed(rewardMsg), reply_markup: mainMenuKeyboard() as any });
         await db.update(botUsersTable).set({ state: "main_menu" }).where(eq(botUsersTable.id, user.id));
         return;
       }
@@ -2334,14 +2146,10 @@ function setupHandlers(bot: TelegramBot) {
             .where(eq(botUsersTable.id, user.id));
 
           if (smsOk) {
-            await send(
-              chatId,
- `${em(E.check, "")} <b>SMS SENT SUCCESSFULLY!</b>\n${divider()}\n\n` +
-              `${em(E.phone, "")} <b>TO:</b> <code>${phoneNum}</code>\n` +
-              `${em(E.history, "")} <b>MESSAGE:</b> ${message}\n\n` +
-              `${em(E.credits, "")} CREDITS REMAINING: ${newCredits}`,
-              { parse_mode: "HTML", reply_markup: mainMenuKeyboard() as any }
-            );
+            await send(chatId, "", {
+              rich_html: S.sendSmsSent(phoneNum, message, newCredits),
+              reply_markup: mainMenuKeyboard() as any,
+            });
           } else {
             await send(
               chatId,
@@ -2427,11 +2235,10 @@ function setupHandlers(bot: TelegramBot) {
           await bot.deleteMessage(chatId, query.message.message_id);
         } catch { /* ignore if already deleted */ }
 
-        await streamAiDraft(
-          chatId,
-          welcomeMessage(user.firstName, user.smsCredits),
-          { parse_mode: "HTML", reply_markup: { remove_keyboard: true } }
-        );
+        await send(chatId, "", {
+          rich_html: S.welcomeCard(user.firstName, user.smsCredits, NUMBER_PURCHASE_CREDITS, REFERRAL_REWARD_CREDITS),
+          reply_markup: { remove_keyboard: true },
+        });
 
         await send(
           chatId,
@@ -2556,19 +2363,12 @@ function setupHandlers(bot: TelegramBot) {
           .update(botUsersTable)
           .set({ state: "pending_credit_payment", stateData: JSON.stringify(proofState) })
           .where(eq(botUsersTable.id, user.id));
-        await streamAiDraft(
-          chatId,
-          `${em(E.usdt, "")} <b>USDT PAYMENT</b>\n${divider()}\n\n` +
-          `${em(E.crown, "")} <b>PLAN:</b> ${planName(plan)} ACCESS (${planValidity(plan)})\n` +
-          `${em(E.money, "")} <b>AMOUNT:</b> ${inr(plan.rupees)}\n` +
-          `${em(E.id, "")} <b>ORDER:</b> <code>${escapeTelegramHtml(String(order.orderCode || ""))}</code>\n\n` +
-          `${em(E.binance, "")} <b>BINANCE ID</b>\n<code>${paymentSettings.usdtBinanceId}</code>\n\n` +
-          `${em(E.star, "")} <b>BSC / BNB - BEP20</b>\n<code>${paymentSettings.usdtBep20Address}</code>\n\n` +
-          `${em(E.star, "")} <b>TRX / TRON - TRC20</b>\n<code>${paymentSettings.usdtTrc20Address}</code>\n\n` +
-          `${em(E.star, "")} <b>ETH / ETHEREUM - ERC20</b>\n<code>${paymentSettings.usdtErc20Address}</code>\n\n` +
-          `${em(E.history, "")} Address copy karo, payment complete karo, phir screenshot yahi bot mein bhejo for approval.`,
-          { parse_mode: "HTML", reply_markup: usdtKeyboard(paymentSettings) as any }
-        );
+        await send(chatId, "", {
+          rich_html: S.usdtCard(`${planName(plan)} Access (${planValidity(plan)})`, inr(plan.rupees),
+            paymentSettings.usdtBinanceId, paymentSettings.usdtBep20Address, paymentSettings.usdtTrc20Address, paymentSettings.usdtErc20Address,
+            String(order.orderCode || "")),
+          reply_markup: usdtKeyboard(paymentSettings) as any,
+        });
         return;
       }
 
@@ -2686,18 +2486,11 @@ function setupHandlers(bot: TelegramBot) {
         }
         const selectedPending: PendingCreditPayment = { type: "credit_payment", credits, price, method: "usdt" };
         await db.update(botUsersTable).set({ state: "pending_credit_payment", stateData: JSON.stringify(selectedPending) }).where(eq(botUsersTable.id, user.id));
-        await streamAiDraft(
-          chatId,
-          `${em(E.usdt, "")} <b>USDT PAYMENT</b>\n${divider()}\n\n` +
-          `${em(E.credits, "")} <b>PACKAGE:</b> ${credits} CREDITS\n` +
-          `${em(E.money, "")} <b>AMOUNT:</b> ${price !== null ? `₹${price}` : "CUSTOM / MANUAL"}\n\n` +
-          `${em(E.binance, "")} <b>BINANCE ID</b>\n<code>${paymentSettings.usdtBinanceId}</code>\n\n` +
-          `${em(E.star, "")} <b>BSC / BNB - BEP20</b>\n<code>${paymentSettings.usdtBep20Address}</code>\n\n` +
-          `${em(E.star, "")} <b>TRX / TRON - TRC20</b>\n<code>${paymentSettings.usdtTrc20Address}</code>\n\n` +
-          `${em(E.star, "")} <b>ETH / ETHEREUM - ERC20</b>\n<code>${paymentSettings.usdtErc20Address}</code>\n\n` +
-          `${em(E.history, "")} Address copy karo, payment complete karo, phir screenshot yahi bot mein bhejo for approval.`,
-          { parse_mode: "HTML", reply_markup: usdtKeyboard(paymentSettings) as any }
-        );
+        await send(chatId, "", {
+          rich_html: S.usdtCard(`${credits} Credits`, price !== null ? `₹${price}` : "Custom / manual",
+            paymentSettings.usdtBinanceId, paymentSettings.usdtBep20Address, paymentSettings.usdtTrc20Address, paymentSettings.usdtErc20Address),
+          reply_markup: usdtKeyboard(paymentSettings) as any,
+        });
         return;
       }
 
@@ -2726,7 +2519,7 @@ function setupHandlers(bot: TelegramBot) {
           .where(eq(botUsersTable.id, user.id));
 
         const paymentSettings = await getPaymentSettings();
-        await send(chatId, paymentMethodMessage(pending, paymentSettings), { parse_mode: "HTML", reply_markup: paymentMethodKeyboard(paymentSettings) as any });
+        await send(chatId, "", { rich_html: paymentMethodMessage(pending, paymentSettings), reply_markup: paymentMethodKeyboard(paymentSettings) as any });
         return;
       }
 
@@ -2799,18 +2592,11 @@ function setupHandlers(bot: TelegramBot) {
           reply_markup: cancelKeyboard() as any,
           });
         } else {
-          await streamAiDraft(
-            chatId,
-            `${em(E.usdt, "")} <b>USDT PAYMENT</b>\n${divider()}\n\n` +
-            `${em(E.credits, "")} <b>PACKAGE:</b> ${selectedPending.credits} CREDITS\n` +
-            `${em(E.money, "")} <b>AMOUNT:</b> ${selectedPending.price !== null ? `₹${selectedPending.price}` : "CUSTOM / MANUAL"}\n\n` +
-            `${em(E.binance, "")} <b>BINANCE ID</b>\n<code>${paymentSettings.usdtBinanceId}</code>\n\n` +
-            `${em(E.star, "")} <b>BSC / BNB - BEP20</b>\n<code>${paymentSettings.usdtBep20Address}</code>\n\n` +
-            `${em(E.star, "")} <b>TRX / TRON - TRC20</b>\n<code>${paymentSettings.usdtTrc20Address}</code>\n\n` +
-            `${em(E.star, "")} <b>ETH / ETHEREUM - ERC20</b>\n<code>${paymentSettings.usdtErc20Address}</code>\n\n` +
-            `${em(E.history, "")} Address copy karo, payment complete karo, phir screenshot yahi bot mein bhejo for approval.`,
-            { parse_mode: "HTML", reply_markup: usdtKeyboard(paymentSettings) as any }
-          );
+          await send(chatId, "", {
+            rich_html: S.usdtCard(`${selectedPending.credits} Credits`, selectedPending.price !== null ? `₹${selectedPending.price}` : "Custom / manual",
+              paymentSettings.usdtBinanceId, paymentSettings.usdtBep20Address, paymentSettings.usdtTrc20Address, paymentSettings.usdtErc20Address),
+            reply_markup: usdtKeyboard(paymentSettings) as any,
+          });
         }
         return;
       }
